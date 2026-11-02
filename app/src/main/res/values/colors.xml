@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Логотип «Солнце над озером» -->
+    <color name="logo_orange">#FF5A1F</color>
+    <color name="dark">#23372E</color>
+    <color name="background">#F6F1E9</color>
+</resources>

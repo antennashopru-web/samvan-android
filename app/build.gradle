@@ -1,0 +1,63 @@
+plugins {
+    id 'com.android.application'
+}
+
+// Версия приходит из GitHub Actions (SAMVAN_VERSION, например 1.1 или 1.2.3).
+// versionCode считается из неё: 1.2.3 -> 10203, поэтому каждая следующая версия должна быть больше.
+def versionName = System.getenv('SAMVAN_VERSION') ?: '0.0.1'
+def parts = (versionName.tokenize('.').collect { it as int } + [0, 0, 0]).take(3)
+def versionCodeValue = parts[0] * 10000 + parts[1] * 100 + parts[2]
+
+// Ключ подписи — только из секретов GitHub, в репозитории его нет.
+def keystorePath = System.getenv('SAMVAN_KEYSTORE_FILE')
+def keystorePass = System.getenv('SAMVAN_KEY_PASSWORD')
+
+android {
+    namespace 'ru.samvan.hotel'
+    compileSdk 35
+
+    defaultConfig {
+        applicationId 'ru.samvan.hotel'
+        minSdk 24
+        // 34, а не 35: на 35 Android 15 включает «от края до края» и сайт уедет под строку состояния.
+        targetSdk 34
+        versionCode versionCodeValue
+        versionName versionName
+    }
+
+    signingConfigs {
+        release {
+            if (keystorePath) {
+                storeFile file(keystorePath)
+                storePassword keystorePass
+                keyAlias 'samvan'
+                keyPassword keystorePass
+                storeType 'pkcs12'
+                enableV1Signing true
+                enableV2Signing true
+                enableV3Signing true
+            }
+        }
+    }
+
+    buildTypes {
+        release {
+            minifyEnabled false
+            signingConfig keystorePath ? signingConfigs.release : null
+        }
+    }
+
+    buildFeatures {
+        buildConfig true
+    }
+
+    lint {
+        checkReleaseBuilds false
+        abortOnError false
+    }
+
+    compileOptions {
+        sourceCompatibility JavaVersion.VERSION_17
+        targetCompatibility JavaVersion.VERSION_17
+    }
+}

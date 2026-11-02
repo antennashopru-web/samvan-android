@@ -1,0 +1,54 @@
+name: Сборка APK
+
+# Проверочная сборка на каждый push и pull request.
+# Готовый APK лежит в «Artifacts» запуска 7 дней. Версии для гостей выпускает release.yml.
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 17
+
+      - uses: gradle/actions/setup-gradle@v4
+
+      - name: Ключ подписи из секретов
+        id: key
+        env:
+          SAMVAN_KEYSTORE: ${{ secrets.SAMVAN_KEYSTORE }}
+        run: |
+          if [ -n "$SAMVAN_KEYSTORE" ]; then
+            echo "$SAMVAN_KEYSTORE" | base64 -d > "$RUNNER_TEMP/samvan.p12"
+            echo "file=$RUNNER_TEMP/samvan.p12" >> "$GITHUB_OUTPUT"
+          else
+            echo "::warning::Секрета SAMVAN_KEYSTORE ещё нет — собираю без подписи. Как создать ключ: README, раздел «Ключ подписи»."
+          fi
+
+      - name: Сборка
+        env:
+          SAMVAN_VERSION: 0.0.${{ github.run_number }}
+          SAMVAN_KEYSTORE_FILE: ${{ steps.key.outputs.file }}
+          SAMVAN_KEY_PASSWORD: ${{ secrets.SAMVAN_KEY_PASSWORD }}
+        run: ./gradlew --no-daemon assembleRelease
+
+      - name: Удалить ключ с машины сборки
+        if: always()
+        run: rm -f "$RUNNER_TEMP/samvan.p12"
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: samvan-apk
+          path: app/build/outputs/apk/release/*.apk
+          retention-days: 7
