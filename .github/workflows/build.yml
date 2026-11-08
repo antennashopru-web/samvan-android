@@ -1,7 +1,7 @@
 name: Сборка APK
 
-# Проверочная сборка на каждый push и pull request.
-# Готовый APK лежит в «Artifacts» запуска 7 дней. Версии для гостей выпускает release.yml.
+# Каждый push в main собирает подписанный APK и выпускает GitHub Release.
+# Приложения на телефонах гостей находят новую версию сами (Updater.java) и предлагают обновиться.
 on:
   push:
     branches: [main]
@@ -9,46 +9,107 @@ on:
   workflow_dispatch:
 
 permissions:
-  contents: read
+  contents: write
+
+concurrency:
+  group: build-${{ github.ref }}
+  cancel-in-progress: false
 
 jobs:
-  build:
+  apk:
     runs-on: ubuntu-latest
+    env:
+      # Номер версии растёт с каждой сборкой: по нему приложение понимает, что вышло обновление.
+      VERSION_CODE: ${{ github.run_number }}
+      VERSION_NAME: 1.1.${{ github.run_number }}
     steps:
       - uses: actions/checkout@v4
 
       - uses: actions/setup-java@v4
         with:
           distribution: temurin
-          java-version: 17
+          java-version: '17'
 
       - uses: gradle/actions/setup-gradle@v4
 
-      - name: Ключ подписи из секретов
-        id: key
+      # Ключ подписи — только из секретов (Settings → Secrets and variables → Actions):
+      # KEYSTORE_BASE64 (файл ключа в base64) и KEYSTORE_PASSWORD. KEY_ALIAS и KEY_PASSWORD — по желанию
+      # (по умолчанию samvan и тот же пароль). Как создать ключ: README, раздел «Ключ подписи».
+      - name: Ключ подписи
         env:
-          SAMVAN_KEYSTORE: ${{ secrets.SAMVAN_KEYSTORE }}
+          KEYSTORE_BASE64: ${{ secrets.KEYSTORE_BASE64 }}
+          KEYSTORE_PASSWORD: ${{ secrets.KEYSTORE_PASSWORD }}
+          KEY_ALIAS: ${{ secrets.KEY_ALIAS }}
+          KEY_PASSWORD: ${{ secrets.KEY_PASSWORD }}
         run: |
-          if [ -n "$SAMVAN_KEYSTORE" ]; then
-            echo "$SAMVAN_KEYSTORE" | base64 -d > "$RUNNER_TEMP/samvan.p12"
-            echo "file=$RUNNER_TEMP/samvan.p12" >> "$GITHUB_OUTPUT"
-          else
-            echo "::warning::Секрета SAMVAN_KEYSTORE ещё нет — собираю без подписи. Как создать ключ: README, раздел «Ключ подписи»."
+          if [ -n "$KEYSTORE_BASE64" ] && [ -n "$KEYSTORE_PASSWORD" ]; then
+            echo "$KEYSTORE_BASE64" | base64 -d > "$RUNNER_TEMP/samvan.p12"
+            {
+              echo "storeFile=$RUNNER_TEMP/samvan.p12"
+              echo "storePassword=$KEYSTORE_PASSWORD"
+              echo "keyAlias=${KEY_ALIAS:-samvan}"
+              echo "keyPassword=${KEY_PASSWORD:-$KEYSTORE_PASSWORD}"
+            } > keystore.properties
+            echo "SIGNED=1" >> "$GITHUB_ENV"
           fi
 
       - name: Сборка
-        env:
-          SAMVAN_VERSION: 0.0.${{ github.run_number }}
-          SAMVAN_KEYSTORE_FILE: ${{ steps.key.outputs.file }}
-          SAMVAN_KEY_PASSWORD: ${{ secrets.SAMVAN_KEY_PASSWORD }}
-        run: ./gradlew --no-daemon assembleRelease
+        run: |
+          chmod +x gradlew
+          ./gradlew --no-daemon -PversionCode=$((100 + VERSION_CODE)) -PversionName=$VERSION_NAME assembleRelease
 
-      - name: Удалить ключ с машины сборки
-        if: always()
-        run: rm -f "$RUNNER_TEMP/samvan.p12"
+      - name: Проверка подписи
+        if: env.SIGNED == '1'
+        run: |
+          apksigner=$(ls "$ANDROID_HOME"/build-tools/*/apksigner | sort -V | tail -1)
+          "$apksigner" verify --print-certs app/build/outputs/apk/release/app-release.apk
 
       - uses: actions/upload-artifact@v4
         with:
           name: samvan-apk
           path: app/build/outputs/apk/release/*.apk
+          if-no-files-found: error
           retention-days: 7
+
+      # Каждый push в main с ключом подписи выпускает релиз; приложения на телефонах находят его сами.
+      # samvan.apk — постоянная ссылка для сайта: …/releases/latest/download/samvan.apk
+      - name: Релиз для автообновления
+        if: github.event_name == 'push' && github.ref == 'refs/heads/main' && env.SIGNED == '1'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          CODE=$((100 + VERSION_CODE))
+          cp app/build/outputs/apk/release/app-release.apk "samvan-$CODE.apk"
+          cp "samvan-$CODE.apk" samvan.apk
+          # Гостю — одна понятная строка: «Что нового: …» из описания коммита, иначе его заголовок без «(#N)».
+          MSG="$(git log -1 --pretty=%B)"
+          NOTES="$(printf '%s\n' "$MSG" | sed -nE 's/^[[:space:]]*(Что|что) нового:[[:space:]]*//p' | head -n1)"
+          [ -n "$NOTES" ] || NOTES="$(git log -1 --pretty=%s | sed -E 's/[[:space:]]*\(#[0-9]+\)[[:space:]]*$//')"
+          gh release create "v$VERSION_NAME" "samvan-$CODE.apk" samvan.apk \
+            --target "$GITHUB_SHA" --title "SAMVAN $VERSION_NAME" --notes "$NOTES" --latest
+
+      # Запасная копия APK в ветке update (raw.githubusercontent.com): приложение качает её,
+      # если сервер релизов GitHub отвечает ошибкой. В ветке всегда один коммит.
+      - name: Запасная копия для автообновления
+        if: github.event_name == 'push' && github.ref == 'refs/heads/main' && env.SIGNED == '1'
+        continue-on-error: true
+        env:
+          TOKEN: ${{ github.token }}
+        run: |
+          CODE=$((100 + VERSION_CODE))
+          D="$RUNNER_TEMP/update"
+          mkdir -p "$D" && cp "samvan-$CODE.apk" samvan.apk "$D/"
+          cd "$D"
+          git init -q -b update
+          git add "samvan-$CODE.apk" samvan.apk
+          git -c user.name="github-actions[bot]" -c user.email="41898282+github-actions[bot]@users.noreply.github.com" \
+            commit -q -m "SAMVAN $VERSION_NAME (код $CODE)"
+          git push -f "https://x-access-token:$TOKEN@github.com/$GITHUB_REPOSITORY.git" update
+
+      - name: Нет ключа подписи
+        if: github.event_name == 'push' && github.ref == 'refs/heads/main' && env.SIGNED != '1'
+        run: echo "::warning::Секретов KEYSTORE_BASE64 и KEYSTORE_PASSWORD нет — собран неподписанный APK, релиз не выпущен."
+
+      - name: Удаление ключа
+        if: always()
+        run: rm -f keystore.properties "$RUNNER_TEMP/samvan.p12"

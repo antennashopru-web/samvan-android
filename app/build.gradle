@@ -2,15 +2,12 @@ plugins {
     id 'com.android.application'
 }
 
-// Версия приходит из GitHub Actions (SAMVAN_VERSION, например 1.1 или 1.2.3).
-// versionCode считается из неё: 1.2.3 -> 10203, поэтому каждая следующая версия должна быть больше.
-def versionName = System.getenv('SAMVAN_VERSION') ?: '0.0.1'
-def parts = (versionName.tokenize('.').collect { it as int } + [0, 0, 0]).take(3)
-def versionCodeValue = parts[0] * 10000 + parts[1] * 100 + parts[2]
-
-// Ключ подписи — только из секретов GitHub, в репозитории его нет.
-def keystorePath = System.getenv('SAMVAN_KEYSTORE_FILE')
-def keystorePass = System.getenv('SAMVAN_KEY_PASSWORD')
+// Ключ подписи хранится только в секретах GitHub. Workflow сборки на время сборки пишет
+// keystore.properties (storeFile, storePassword, keyAlias, keyPassword) и потом удаляет его.
+// Без него release собирается неподписанным.
+def keystoreFile = rootProject.file('keystore.properties')
+def keystore = new Properties()
+if (keystoreFile.exists()) keystoreFile.withInputStream { keystore.load(it) }
 
 android {
     namespace 'ru.samvan.hotel'
@@ -21,21 +18,18 @@ android {
         minSdk 24
         // 34, а не 35: на 35 Android 15 включает «от края до края» и сайт уедет под строку состояния.
         targetSdk 34
-        versionCode versionCodeValue
-        versionName versionName
+        // CI подставляет номер сборки: -PversionCode=… -PversionName=…; по нему работает автообновление.
+        versionCode((project.findProperty('versionCode') ?: '2') as int)
+        versionName((project.findProperty('versionName') ?: '1.1') as String)
     }
 
     signingConfigs {
-        release {
-            if (keystorePath) {
-                storeFile file(keystorePath)
-                storePassword keystorePass
-                keyAlias 'samvan'
-                keyPassword keystorePass
-                storeType 'pkcs12'
-                enableV1Signing true
-                enableV2Signing true
-                enableV3Signing true
+        if (keystoreFile.exists()) {
+            release {
+                storeFile file(keystore['storeFile'])
+                storePassword keystore['storePassword']
+                keyAlias keystore['keyAlias']
+                keyPassword keystore['keyPassword']
             }
         }
     }
@@ -43,7 +37,7 @@ android {
     buildTypes {
         release {
             minifyEnabled false
-            signingConfig keystorePath ? signingConfigs.release : null
+            if (keystoreFile.exists()) signingConfig signingConfigs.release
         }
     }
 
@@ -60,4 +54,9 @@ android {
         sourceCompatibility JavaVersion.VERSION_17
         targetCompatibility JavaVersion.VERSION_17
     }
+}
+
+dependencies {
+    // FileProvider: отдать скачанное обновление системному установщику
+    implementation 'androidx.core:core:1.13.1'
 }

@@ -12,6 +12,7 @@ import android.view.View;
 import android.view.Window;
 import android.webkit.CookieManager;
 import android.webkit.DownloadListener;
+import android.webkit.JavascriptInterface;
 import android.webkit.WebChromeClient;
 import android.webkit.WebResourceError;
 import android.webkit.WebResourceRequest;
@@ -54,6 +55,9 @@ public class MainActivity extends Activity {
         cookies.setAcceptCookie(true);
         cookies.setAcceptThirdPartyCookies(web, true);
 
+        // Мост для сайта: window.SamvanApp.checkUpdate() — кнопка «Проверить обновления», version() — номер версии.
+        web.addJavascriptInterface(new Bridge(), "SamvanApp");
+
         web.setWebChromeClient(new WebChromeClient());
         web.setWebViewClient(new Client());
         web.setDownloadListener(new DownloadListener() {
@@ -70,6 +74,28 @@ public class MainActivity extends Activity {
             web.loadUrl(link.toString());
         } else {
             web.loadUrl(HOME);
+        }
+
+        // Автообновление из GitHub Releases: не чаще раза в 6 часов, через пару секунд после запуска.
+        web.postDelayed(() -> Updater.check(this, false), 3000);
+    }
+
+    @Override
+    protected void onResume() {
+        super.onResume();
+        // Пользователь вернулся из настроек с разрешением «Установка неизвестных приложений».
+        Updater.resume(this);
+    }
+
+    private class Bridge {
+        @JavascriptInterface
+        public void checkUpdate() {
+            runOnUiThread(() -> Updater.check(MainActivity.this, true));
+        }
+
+        @JavascriptInterface
+        public String version() {
+            return BuildConfig.VERSION_NAME;
         }
     }
 
