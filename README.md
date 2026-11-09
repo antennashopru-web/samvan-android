@@ -1,6 +1,6 @@
 # SAMVAN — приложение для Android
 
-Приложение гостиницы SAMVAN: сайт [samvan.online](https://samvan.online) в полноэкранном окне.
+Приложение гостиницы SAMVAN на Kotlin: сайт [samvan.online](https://samvan.online) в полноэкранном окне.
 Ссылки на сайт и оплату ЮKassa открываются внутри приложения, остальные — в браузере или других приложениях.
 Сайт узнаёт приложение по `SamvanApp/<версия>` в User-Agent и показывает нижнее меню.
 
@@ -10,9 +10,9 @@
 
 | Что | Где |
 | --- | --- |
-| Код приложения | `app/src/main/java/ru/samvan/hotel/MainActivity.java` |
+| Код приложения | `app/src/main/kotlin/ru/samvan/hotel/MainActivity.kt` |
 | Иконка «Солнце над озером» | `app/src/main/res/drawable/ic_fg.xml`, `mipmap-*/ic_launcher.png` |
-| Автообновление в приложении | `app/src/main/java/ru/samvan/hotel/Updater.java`, `Net.java` |
+| Автообновление в приложении | `app/src/main/kotlin/ru/samvan/hotel/Updater.kt`, `Net.kt` |
 | Сборка, подпись и релиз на каждый push в main | `.github/workflows/build.yml` |
 | Создание ключа подписи (один раз) | `.github/workflows/keystore.yml` |
 
