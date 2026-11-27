@@ -1,0 +1,27 @@
+name: Проверка сайта
+
+# Проверяет, отвечает ли samvan.online (запуск вручную: Actions → «Проверка сайта» → Run workflow).
+on:
+  workflow_dispatch:
+  push:
+    paths: ['.github/workflows/site.yml']
+
+permissions:
+  contents: read
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    steps:
+      - name: DNS
+        run: getent hosts samvan.online || echo "DNS не отвечает"
+      - name: Порт 443
+        run: timeout 15 bash -c '</dev/tcp/samvan.online/443' && echo "443 открыт" || echo "443 не отвечает"
+      - name: Порт 80
+        run: timeout 15 bash -c '</dev/tcp/samvan.online/80' && echo "80 открыт" || echo "80 не отвечает"
+      - name: Порт 22
+        run: timeout 15 bash -c '</dev/tcp/samvan.online/22' && echo "22 открыт" || echo "22 не отвечает"
+      - name: HTTPS
+        run: curl -sS -m 30 -o /dev/null -w "код %{http_code}, %{time_total} с\n" https://samvan.online/ || echo "HTTPS не отвечает"
+      - name: Здоровье
+        run: curl -sS -m 30 https://samvan.online/api/health || true
