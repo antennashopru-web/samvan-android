@@ -20,6 +20,7 @@ import android.webkit.WebResourceResponse
 import android.webkit.WebSettings
 import android.webkit.WebView
 import android.webkit.WebViewClient
+import android.widget.Toast
 import java.net.URISyntaxException
 
 /**
@@ -30,6 +31,7 @@ class MainActivity : Activity() {
     private lateinit var web: WebView
     /** Адрес открытой страницы: мост SamvanApp отвечает только страницам самого сайта. */
     @Volatile private var pageUrl: String? = null
+    private var dropHistory = false
     /** Ждёт файл, выбранный для <input type=file> (загрузка фото и документов на сайте). */
     private var filePick: ValueCallback<Array<Uri>>? = null
 
@@ -71,11 +73,54 @@ class MainActivity : Activity() {
         when {
             state != null -> web.restoreState(state)
             link != null && isInternal(link) -> web.loadUrl(link.toString())
-            else -> web.loadUrl(HOME)
+            else -> start()
         }
 
         // Автообновление из GitHub Releases: не чаще раза в 6 часов, через пару секунд после запуска.
         web.postDelayed({ Updater.check(this, false) }, 3000)
+    }
+
+    /**
+     * Сразу показываем встроенную версию (работает без сервера и интернета), а в фоне за несколько
+     * секунд проверяем сайт. Если он отвечает — переходим на него: там вход, брони и оплата.
+     */
+    private fun start() {
+        web.loadUrl(LOCAL)
+        Thread {
+            val up = siteUp()
+            runOnUiThread { if (up && !isFinishing && web.url?.startsWith(LOCAL) == true) web.loadUrl(HOME) }
+        }.start()
+    }
+
+    private fun siteUp(): Boolean = try {
+        val c = java.net.URL(HOME).openConnection() as java.net.HttpURLConnection
+        c.connectTimeout = 4000
+        c.readTimeout = 4000
+        c.requestMethod = "HEAD"
+        c.setRequestProperty("User-Agent", "SamvanApp/${BuildConfig.VERSION_NAME}")
+        val code = c.responseCode
+        c.disconnect()
+        code in 200..399
+    } catch (e: Exception) {
+        false
+    }
+
+    private fun recheck() {
+        Toast.makeText(this, "Проверяю сайт…", Toast.LENGTH_SHORT).show()
+        Thread {
+            val up = siteUp()
+            runOnUiThread {
+                if (isFinishing) return@runOnUiThread
+                if (up) web.loadUrl(HOME)
+                else Toast.makeText(this, "Сайт пока недоступен. Бронь и заказы — по телефону", Toast.LENGTH_LONG).show()
+            }
+        }.start()
+    }
+
+    /** Сайт не открылся: встроенная версия, без «назад» на страницу ошибки. */
+    private fun showLocal(view: WebView) {
+        dropHistory = true
+        view.loadUrl(LOCAL)
     }
 
     override fun onNewIntent(intent: Intent) {
@@ -179,7 +224,12 @@ class MainActivity : Activity() {
     private inner class Client : WebViewClient() {
         override fun shouldOverrideUrlLoading(view: WebView, request: WebResourceRequest): Boolean {
             val uri = request.url
-            if (isInternal(uri)) return false
+            if (isInternal(uri) || uri.toString().startsWith(ASSETS)) return false
+            // Кнопка «Проверить» во встроенной версии: быстро смотрим, ожил ли сайт.
+            if (uri.scheme == "samvan" && uri.host == "check") {
+                recheck()
+                return true
+            }
             // Оплата: ЮKassa переадресует на страницу 3-D Secure банка (у каждого банка свой адрес)
             // и потом обратно на сайт. Такие переходы идут без нажатия гостя — оставляем их внутри,
             // иначе оплата уходит в браузер и гость не возвращается в приложение.
@@ -193,29 +243,33 @@ class MainActivity : Activity() {
             view.visibility = View.VISIBLE
         }
 
-        override fun onReceivedError(view: WebView, request: WebResourceRequest, error: WebResourceError) {
-            if (!request.isForMainFrame) return
-            showOffline(view, request.url, OFFLINE_TITLE, OFFLINE_TEXT)
+        override fun onPageFinished(view: WebView, url: String?) {
+            if (dropHistory && url?.startsWith(LOCAL) == true) {
+                dropHistory = false
+                view.clearHistory()
+            }
         }
 
-        // Сайт не отвечает (сервер выключен, обновляется): вместо голой страницы ошибки Caddy —
-        // понятный экран с кнопкой «Обновить».
+        override fun onReceivedError(view: WebView, request: WebResourceRequest, error: WebResourceError) {
+            if (!request.isForMainFrame || request.url.toString().startsWith(ASSETS)) return
+            showLocal(view)
+        }
+
+        // Сайт не отвечает (сервер выключен, обновляется): переходим во встроенную версию.
         override fun onReceivedHttpError(view: WebView, request: WebResourceRequest, response: WebResourceResponse) {
             if (!request.isForMainFrame || !isSite(request.url.toString())) return
-            if (response.statusCode in setOf(502, 503, 504)) showOffline(view, request.url, DOWN_TITLE, DOWN_TEXT)
-        }
-
-        private fun showOffline(view: WebView, url: Uri, title: String, text: String) {
-            val retry = url.toString().replace("'", "%27").replace("\"", "%22").replace("<", "%3C")
-            val html = OFFLINE.replace("{title}", title).replace("{text}", text).replace("{url}", retry)
-            view.loadDataWithBaseURL(null, html, "text/html", "utf-8", null)
+            if (response.statusCode in setOf(502, 503, 504)) showLocal(view)
         }
     }
 
     private companion object {
         const val HOME = "https://samvan.online/"
-        const val DARK = 0xFF23372E.toInt()
-        const val BACKGROUND = 0xFFF6F1E9.toInt()
+        /** Встроенная версия приложения (assets/www): номера, магазин и контакты без сервера. */
+        const val ASSETS = "file:///android_asset/"
+        const val LOCAL = ASSETS + "www/index.html"
+        // Цвета «Дизайна 5.0 Бенто»
+        const val DARK = 0xFF111111.toInt()
+        const val BACKGROUND = 0xFFECECE8.toInt()
         const val PICK_FILE = 7
 
         /** Домен целиком или его поддомен: «evilyookassa.ru» сюда не попадёт. */
@@ -232,19 +286,5 @@ class MainActivity : Activity() {
             val host = u.host?.lowercase() ?: return false
             return u.scheme == "https" && inDomain(host, "samvan.online")
         }
-
-        const val OFFLINE_TITLE = "Нет соединения"
-        const val OFFLINE_TEXT = "Проверьте интернет и попробуйте ещё раз."
-        const val DOWN_TITLE = "Сайт временно недоступен"
-        const val DOWN_TEXT = "Мы уже чиним. Попробуйте через несколько минут или позвоните на ресепшен."
-
-        const val OFFLINE = "<!doctype html><html lang=ru><meta name=viewport content='width=device-width,initial-scale=1'>" +
-            "<body style=\"margin:0;min-height:100vh;display:flex;align-items:center;justify-content:center;background:#23372e;color:#f6f1e9;" +
-            "font-family:Georgia,serif;text-align:center\"><div style='padding:32px'>" +
-            "<p style='letter-spacing:.3em;font:600 12px sans-serif;color:#d9b779'>SAMVAN</p>" +
-            "<h1 style='font-weight:400;font-size:34px;margin:12px 0'>{title}</h1>" +
-            "<p style='font:15px/1.5 sans-serif;opacity:.8'>{text}</p>" +
-            "<button onclick=\"location.href='{url}'\" style='margin-top:20px;border:0;border-radius:999px;padding:14px 28px;" +
-            "background:#b8673f;color:#fff;font:600 15px sans-serif'>Обновить</button></div></body></html>"
     }
 }
