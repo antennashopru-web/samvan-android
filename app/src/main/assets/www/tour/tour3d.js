@@ -135,7 +135,7 @@ function clampView(){
   if(!lim)return;
   const vh=fov*Math.PI/360,hh=Math.atan(Math.tan(vh)*camera.aspect);
   const ym=Math.max(0,lim.h/2-hh*(1+0.35*Math.abs(Math.sin(pitch)))-.04),pm=Math.max(0,lim.v/2-vh-.04);
-  if(yaw>ym){yaw=ym;autoDir=-1;} if(yaw<-ym){yaw=-ym;autoDir=1;}
+  if(lim.h<6.2){if(yaw>ym){yaw=ym;autoDir=-1;} if(yaw<-ym){yaw=-ym;autoDir=1;}}
   pitch=Math.max(-pm,Math.min(pm,pitch));
 }
 function buildPano(img){
@@ -198,14 +198,16 @@ stage.tabIndex=0;
 const list=root.querySelector('#tourList'),tag=root.querySelector('#tag');
 ROOMS.forEach((r,i)=>{const b=document.createElement('button');b.type='button';b.setAttribute('role','tab');b.dataset.id=r.id;
   b.innerHTML=`<span class="n">${r.no||''}</span><span class="t">${r.name}</span>`;b.onclick=()=>showRoom(r.id);list.appendChild(b);});
-{const b=document.createElement('button');b.type='button';b.setAttribute('role','tab');b.dataset.id='ia';
+if(IA_CFG.enabled!==false){const b=document.createElement('button');b.type='button';b.setAttribute('role','tab');b.dataset.id='ia';
   b.innerHTML=`<span class="n">${IA_CFG.no}</span><span class="t">${IA_CFG.name}</span>`;b.onclick=()=>showInteractive();list.prepend(b);}
 list.insertAdjacentHTML('beforeend',`<div class="upload"><span>Есть 360°-фото номера?</span><label for="pano">Загрузить панораму</label><span>Подойдёт панорама 2:1 с телефона (режим «Фотосфера») или камеры Insta360, Ricoh Theta.</span></div>`);
 
 const hsLayer=root.querySelector('#hsLayer'),doorfx=root.querySelector('#doorfx');
-let spots=[],busy=false,view='room';
-const BATHS={bath_std:{name:'Ванная комната',info:'душ, фен, косметика',spots:[{u:.15,v:.5,t:'Тропический душ'},{u:.5,v:.62,t:'Фен, косметика и полотенца'}],back:[.66,.47]},
-  bath_lux:{name:'Ванная комната',info:'ванна, двойная раковина, халаты',spots:[{u:.27,v:.7,t:'Отдельно стоящая ванна'},{u:.68,v:.66,t:'Двойная раковина'},{u:.53,v:.47,t:'Халаты и тапочки'}],back:[.93,.5]}};
+let spots=[],busy=false,view='room',gen=0;
+const BATHS=Object.assign({bath_std:{name:'Ванная комната',info:'душ, фен, косметика',spots:[{u:.15,v:.5,t:'Тропический душ'},{u:.5,v:.62,t:'Фен, косметика и полотенца'}],back:[.66,.47]},
+  bath_lux:{name:'Ванная комната',info:'ванна, двойная раковина, халаты',spots:[{u:.27,v:.7,t:'Отдельно стоящая ванна'},{u:.68,v:.66,t:'Двойная раковина'},{u:.53,v:.47,t:'Халаты и тапочки'}],back:[.93,.5]}},opts.baths||{});
+/* SAMVAN: look — куда смотреть при входе (u панорамы), для полных 360° */
+const yaw0=o=>o&&o.look!=null&&lim?-(o.look-.5)*lim.h:0;
 function dirOf(u,v){const lon=(u-.5)*lim.h,lat=(.5-v)*lim.v;return new THREE.Vector3(Math.sin(lon)*Math.cos(lat),Math.sin(lat),-Math.cos(lon)*Math.cos(lat));}
 function setSpots(list){
   hsLayer.innerHTML='';spots=list.map(sp=>{const b=document.createElement('button');b.type='button';b.className='hs'+(sp.go?' go':'');
@@ -231,7 +233,7 @@ const loadImg=src=>new Promise((ok,no)=>{const i=new Image();i.onload=()=>ok(i);
 const tween=(ms,f)=>new Promise(ok=>{const t0=performance.now();const st=()=>{const k=Math.min(1,(performance.now()-t0)/ms);f(k<.5?2*k*k:1-Math.pow(-2*k+2,2)/2);k<1?requestAnimationFrame(st):ok();};st();});
 const wait=ms=>new Promise(ok=>setTimeout(ok,ms));
 async function walk(sp){
-  if(busy)return;busy=true;setAuto(false);hsLayer.querySelectorAll('.hs').forEach(x=>x.hidden=true);
+  if(busy)return;busy=true;setAuto(false);const g0=gen;hsLayer.querySelectorAll('.hs').forEach(x=>x.hidden=true);
   const r=ROOMS.find(x=>x.id===current);
   const toBath=sp.go!=='back',src=toBath?`${base}${r.bath}.jpg`:r.pano;
   const imgP=loadImg(src);
@@ -240,11 +242,12 @@ async function walk(sp){
   if(!reduce)await tween(700,k=>{yaw=y0+(ty-y0)*k;pitch=p0+(tp-p0)*k;fov=f0+(38-f0)*k;});
   doorfx.classList.remove('swing');doorfx.classList.add('on');await wait(260);
   let img;try{img=await imgP;}catch(e){doorfx.classList.remove('on');busy=false;return;}
+  if(g0!==gen){doorfx.classList.remove('on');busy=false;return;} /* гость уже выбрал другой номер */
   view=toBath?'bath':'room';
-  if(toBath){const b=BATHS[r.bath];buildArc(img,190);yaw=0;pitch=-.05;fov=70;
+  if(toBath){const b=BATHS[r.bath];buildArc(img,b.arc||190);yaw=yaw0(b);pitch=-.05;fov=70;
     setSpots([...b.spots,{u:b.back[0],v:b.back[1],go:'back',t:'В номер'}]);
     tag.innerHTML=`<b>${r.name} · ${b.name}</b>${b.info}`;}
-  else{buildArc(img,r.arc||200);yaw=0;pitch=-.05;fov=70;roomSpots(r);tagRoom(r);}
+  else{buildArc(img,r.arc||200);yaw=yaw0(r);pitch=-.05;fov=70;roomSpots(r);tagRoom(r);}
   spots.forEach(x=>x.el.hidden=true);
   await wait(40);doorfx.classList.add('swing');await wait(reduce?50:900);
   doorfx.classList.remove('on');await wait(260);doorfx.classList.remove('swing');busy=false;
@@ -253,13 +256,13 @@ function roomSpots(r){setSpots(r.door&&r.bath?[...(r.spots||[]),{u:r.door[0],v:r
 function tagRoom(r){tag.innerHTML=`<b>${r.name}</b>${r.area?`<span class="mono">${r.area} м²</span> · `:''}${r.beds||''}`;}
 function showRoom(id){
   iaExit();
-  const r=ROOMS.find(x=>x.id===id);current=id;view='room';
+  const r=ROOMS.find(x=>x.id===id);current=id;view='room';gen++;
   [...list.querySelectorAll('button')].forEach(b=>b.setAttribute('aria-selected',b.dataset.id===id));
   tagRoom(r);
   if(!renderer)return;
   const fallback=()=>{lim=null;panoMat=null;setSpots([]);yaw=0;pitch=-0.08;fov=72;buildRoom(r.cfg);};
   if(!r.pano){fallback();return;}
-  loadImg(r.pano).then(img=>{if(current!==id)return;yaw=0;pitch=-0.05;fov=70;buildArc(img,r.arc||200);roomSpots(r);}).catch(()=>{if(current===id)fallback();});
+  loadImg(r.pano).then(img=>{if(current!==id)return;pitch=-0.05;fov=70;buildArc(img,r.arc||200);yaw=yaw0(r);roomSpots(r);}).catch(()=>{if(current===id)fallback();});
 }
 function loadPano(file){
   if(!file||!renderer)return;iaExit();current=null;const rd=new FileReader();

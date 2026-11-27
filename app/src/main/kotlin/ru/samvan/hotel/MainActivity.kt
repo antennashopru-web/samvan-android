@@ -33,7 +33,7 @@ class MainActivity : Activity() {
     private lateinit var web: WebView
     /** Адрес открытой страницы: мост SamvanApp отвечает только страницам самого сайта. */
     @Volatile private var pageUrl: String? = null
-    private var dropHistory = false
+    private var clearOn: String? = null
     /** Полноэкранный режим 3D-тура (кнопка «Во весь экран»). */
     private val chrome = Chrome()
     private var fullView: View? = null
@@ -102,7 +102,7 @@ class MainActivity : Activity() {
         web.loadUrl(LOCAL)
         Thread {
             val up = siteUp()
-            runOnUiThread { if (up && !isFinishing && web.url?.startsWith(LOCAL) == true) web.loadUrl(HOME) }
+            runOnUiThread { if (up && !isFinishing && web.url?.startsWith(LOCAL) == true) openSite() }
         }.start()
     }
 
@@ -125,7 +125,7 @@ class MainActivity : Activity() {
             val up = siteUp()
             runOnUiThread {
                 if (isFinishing) return@runOnUiThread
-                if (up) web.loadUrl(HOME)
+                if (up) openSite()
                 else Toast.makeText(this, "Сайт пока недоступен. Бронь и заказы — по телефону", Toast.LENGTH_LONG).show()
             }
         }.start()
@@ -133,8 +133,14 @@ class MainActivity : Activity() {
 
     /** Сайт не открылся: встроенная версия, без «назад» на страницу ошибки. */
     private fun showLocal(view: WebView) {
-        dropHistory = true
+        clearOn = LOCAL
         view.loadUrl(LOCAL)
+    }
+
+    /** Сайт ожил: открываем его, а встроенную версию убираем из «назад». */
+    private fun openSite() {
+        clearOn = HOME
+        web.loadUrl(HOME)
     }
 
     override fun onNewIntent(intent: Intent) {
@@ -192,8 +198,16 @@ class MainActivity : Activity() {
                     component = null
                     selector = null
                 }
+            } else if ((uri.scheme == "sms" || uri.scheme == "smsto") && uri.encodedSchemeSpecificPart.contains("body=")) {
+                // Заявка из встроенной версии: не все приложения SMS понимают «?body=», поэтому текст
+                // передаём и отдельным полем sms_body. Ссылка sms: непрозрачная, getQueryParameter тут не работает.
+                val ssp = uri.encodedSchemeSpecificPart
+                val number = Uri.decode(ssp.substringBefore('?'))
+                val body = Uri.decode(ssp.substringAfter("body=").substringBefore('&'))
+                Intent(Intent.ACTION_SENDTO, Uri.fromParts("smsto", number, null)).putExtra("sms_body", body)
             } else Intent(Intent.ACTION_VIEW, uri)
-            intent.addCategory(Intent.CATEGORY_BROWSABLE)
+            // Ссылки на сайты и intent:// — только в приложения, которые сами согласны открывать ссылки из браузера.
+            if (uri.scheme == "http" || uri.scheme == "https" || uri.scheme == "intent") intent.addCategory(Intent.CATEGORY_BROWSABLE)
             try {
                 startActivity(intent)
             } catch (e: ActivityNotFoundException) {
@@ -283,8 +297,9 @@ class MainActivity : Activity() {
         }
 
         override fun onPageFinished(view: WebView, url: String?) {
-            if (dropHistory && url?.startsWith(LOCAL) == true) {
-                dropHistory = false
+            val target = clearOn
+            if (target != null && url?.startsWith(target) == true) {
+                clearOn = null
                 view.clearHistory()
             }
         }

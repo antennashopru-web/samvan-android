@@ -32,7 +32,7 @@ h1, h2, h3, p { margin: 0; }
   font-size: 13px; line-height: 1.35;
 }
 .notice span { flex: 1; }
-.notice-btn { font-weight: 600; color: var(--accent-dark); white-space: nowrap; }
+.notice-btn { font-weight: 600; color: var(--accent-dark); white-space: nowrap; padding: 10px 4px; margin: -10px -4px; }
 
 .page { padding: 16px; display: grid; gap: 12px; }
 .eyebrow { font-size: 12px; font-weight: 600; letter-spacing: .14em; text-transform: uppercase; color: var(--accent); }
@@ -80,7 +80,7 @@ h1, h2, h3, p { margin: 0; }
 .item .body { padding: 12px 14px 14px; display: grid; gap: 4px; align-content: start; }
 .item .name { font-weight: 600; font-size: 15px; line-height: 1.25; }
 .item .price { font-size: 17px; }
-.tag { position: absolute; top: 10px; left: 10px; background: var(--card); font-size: 11px; font-weight: 600; padding: 5px 9px; border-radius: 999px; }
+.item .tag { position: absolute; top: 10px; left: 10px; background: var(--card); font-size: 11px; font-weight: 600; padding: 5px 9px; border-radius: 999px; }
 .add { position: absolute; right: 10px; top: 112px; width: 40px; height: 40px; border-radius: 50%; border: 0; background: var(--accent); color: #fff; font-size: 24px; line-height: 40px; padding: 0; }
 
 .detail-ph { height: 300px; border-radius: 32px; overflow: hidden; }
@@ -105,7 +105,7 @@ h1, h2, h3, p { margin: 0; }
 .field textarea { min-height: 80px; resize: vertical; }
 .preview { white-space: pre-wrap; background: var(--cream); border-radius: 16px; padding: 14px; font-size: 14px; }
 
-.back { display: inline-flex; align-items: center; gap: 6px; font-weight: 600; font-size: 14px; padding: 4px 0; }
+.back { display: inline-flex; align-items: center; gap: 6px; font-weight: 600; font-size: 15px; padding: 10px 0; justify-self: start; }
 
 .tabs {
   position: fixed; left: 0; right: 0; bottom: 0; z-index: 10;
@@ -119,3 +119,12 @@ h1, h2, h3, p { margin: 0; }
 .badge { position: absolute; top: -4px; left: calc(50% + 6px); min-width: 18px; height: 18px; padding: 0 5px; border-radius: 9px; background: var(--accent); color: #fff; font-size: 11px; line-height: 18px; }
 
 .toast { position: fixed; left: 16px; right: 16px; bottom: 92px; z-index: 20; background: var(--dark); color: var(--cream); border-radius: 16px; padding: 14px 16px; font-size: 14px; text-align: center; }
+
+/* Кнопки тура удобнее нажимать пальцем */
+@media (max-width: 640px) {
+  .htour .hud .tools button { min-height: 36px; padding: 6px 10px; font-size: 12.5px; }
+  /* Название номера над кнопками, чтобы они не наезжали друг на друга */
+  .htour.compact .hud { flex-direction: column; align-items: flex-start; flex-wrap: nowrap; }
+  .htour.compact .hud .tag { max-width: 100%; }
+  .htour.compact .hud .tools { justify-content: flex-start; }
+}

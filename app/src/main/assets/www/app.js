@@ -113,9 +113,9 @@
       '<div class="card stat"><b>' + HOTEL.rooms + '</b><span class="muted small">номеров</span></div>' +
       '<div class="card stat"><b>24/7</b><span class="muted small">ресепшен</span></div>' +
       "</div>" +
-      '<a class="card room" href="#tour"><div class="ph" style="height:170px"><img src="hotels/samvan/pano_lux.jpg" alt=""></div>' +
+      '<a class="card room" href="#tour"><div class="ph" style="height:170px"><img src="hotels/samvan/real/preview.jpg" alt=""></div>' +
       '<div class="body"><p class="eyebrow">3D-тур</p><p class="h2" style="margin:0;font-size:20px">Посмотрите номера в 3D</p>' +
-      '<p class="muted small">Осмотритесь, откройте дверь в ванную, включите вечерний свет</p></div></a>' +
+      '<p class="muted small">Настоящие фото 360°: осмотритесь, загляните в ванную</p></div></a>' +
       '<a class="card dark pad" href="#shop" style="display:grid;gap:6px"><p class="eyebrow">Магазин в номер</p>' +
       '<p class="h2" style="margin:0">Завтрак, соки, шашлык и массаж</p><p class="muted small">Выберите, а мы привезём в номер</p></a>' +
       '<p class="h2">Номера</p>' + D.rooms.map(roomCard).join("") +
@@ -296,7 +296,7 @@
   function tourPage(start) {
     return (
       '<div class="page"><p class="eyebrow">3D-тур</p><h1 class="title">Номера <em>в 3D</em></h1>' +
-      '<p class="muted small">Потяните, чтобы осмотреться. Нажимайте на точки и на дверь. Фото пока демонстрационные.</p>' +
+      '<p class="muted small">Настоящие фото 360°: потяните, чтобы осмотреться, нажимайте на точки и на дверь в ванную. Пока это примеры номеров других гостиниц, скоро здесь будут фото SAMVAN.</p>' +
       '<div class="htour compact" id="htour"><div class="tour">' +
       '<div class="tour-list" role="tablist" id="tourList"></div>' +
       '<div class="stage" id="stage"><div class="fallback" id="tourFallback" hidden>3D не запускается на этом телефоне.</div>' +
@@ -321,7 +321,7 @@
     var root = document.getElementById("htour");
     loadScript("tour/three.min.js").then(function () { return loadScript("tour/tour3d.js"); }).then(function () {
       if (!document.body.contains(root)) return;
-      stopTour = window.ArgedaHotelTour(root, { base: T.base, rooms: T.rooms, interactive: T.interactive, start: start || undefined });
+      stopTour = window.ArgedaHotelTour(root, { base: T.base, rooms: T.rooms, interactive: T.interactive, baths: T.baths, start: start || undefined });
     }, function () {
       var f = document.getElementById("tourFallback");
       if (f) f.hidden = false;
@@ -348,8 +348,24 @@
     app.innerHTML = html;
     window.scrollTo(0, 0);
     [].forEach.call(document.querySelectorAll(".tabs a"), function (a) { a.classList.toggle("on", a.getAttribute("data-tab") === tab); });
-    if (page === "book") refreshBook();
+    if (page === "book") { fixBook(null); refreshBook(); }
     if (page === "tour") startTour(arg);
+  }
+  // Даты и гости всегда допустимые: выезд позже заезда, гостей не больше, чем мест в номере.
+  function fixBook(t) {
+    var a = document.getElementById("in"), b = document.getElementById("out"), g = document.getElementById("guests");
+    var r = room(document.getElementById("room").value);
+    if (a && b && a.value) {
+      var next = isoDate(new Date(new Date(a.value + "T00:00:00").getTime() + 864e5));
+      b.min = next;
+      if (!b.value || b.value < next) b.value = next;
+    }
+    if (g && r) {
+      g.max = r.capacity;
+      if (t === g && g.value === "") return;
+      var n = Math.round(+g.value) || 1;
+      g.value = Math.max(1, Math.min(r.capacity, n));
+    }
   }
   function refreshBook() { document.getElementById("send").innerHTML = sendBlock(bookText()); }
   function refreshOrder() {
@@ -365,11 +381,18 @@
     if (t.hasAttribute("data-copy")) return copyPreview();
     var slug = t.getAttribute("data-add") || t.getAttribute("data-dec");
     addToCart(slug, t.hasAttribute("data-dec") ? -1 : 1);
-    if (location.hash === "#cart") render();
+    if (location.hash === "#cart") {
+      // Пересобираем корзину, но не теряем то, что гость уже написал в полях.
+      var keep = {};
+      ["who", "when", "note"].forEach(function (id) { var el = document.getElementById(id); if (el) keep[id] = el.value; });
+      render();
+      for (var id in keep) { var el = document.getElementById(id); if (el) el.value = keep[id]; }
+      refreshOrder();
+    }
     else { toast("Добавлено: " + item(slug).name); if (location.hash === "#shop") render(); }
   });
-  document.addEventListener("input", function () {
-    if (location.hash.indexOf("#book") === 0) refreshBook();
+  document.addEventListener("input", function (e) {
+    if (location.hash.indexOf("#book") === 0) { fixBook(e.target); refreshBook(); }
     else if (location.hash === "#cart") refreshOrder();
   });
   window.addEventListener("hashchange", render);
