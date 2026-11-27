@@ -1,24 +1,44 @@
-name: Панорамы (поиск)
+name: Панорамы (загрузка)
 
-# Служебный: ищет фотопанорамы интерьеров с лицензией CC0 на Poly Haven для демо-тура.
+# Служебный: скачивает настоящие фотопанорамы интерьеров (Poly Haven, лицензия CC0)
+# для демо-тура, уменьшает до 4096×2048 и кладёт в приложение.
 on:
   workflow_dispatch:
   push:
     paths: ['.github/workflows/panoramas.yml']
 
 permissions:
-  contents: read
+  contents: write
 
 jobs:
-  list:
+  fetch:
     runs-on: ubuntu-latest
     steps:
-      - name: Список интерьеров
+      - uses: actions/checkout@v4
+      - name: Скачать и уменьшить
         run: |
-          curl -s "https://api.polyhaven.com/assets?t=hdris&c=indoor" -o indoor.json
-          python3 - <<'PY'
-          import json
-          d=json.load(open('indoor.json'))
-          for k,v in sorted(d.items()):
-              print(k,'|',v.get('name'),'|',','.join(v.get('categories',[])),'|',','.join(v.get('tags',[]))[:150])
+          pip install -q pillow
+          mkdir -p app/src/main/assets/www/hotels/samvan/real
+          for id in hotel_room lythwood_room relax_inn_seaview_suite lythwood_lounge glasshouse_interior en_suite modern_bathroom; do
+            url=$(curl -s "https://api.polyhaven.com/files/$id" | python3 -c "import json,sys; d=json.load(sys.stdin); print(d.get('tonemapped',{}).get('url',''))")
+            echo "$id -> $url"
+            [ -n "$url" ] || continue
+            curl -sL "$url" -o "/tmp/$id.jpg"
+            python3 - "$id" <<'PY'
+          import sys
+          from PIL import Image
+          Image.MAX_IMAGE_PIXELS=None
+          i=sys.argv[1]
+          im=Image.open(f'/tmp/{i}.jpg').convert('RGB')
+          print(i, im.size)
+          im.resize((4096,2048), Image.LANCZOS).save(f'app/src/main/assets/www/hotels/samvan/real/{i}.jpg', quality=80, optimize=True, progressive=True)
           PY
+          done
+          ls -la app/src/main/assets/www/hotels/samvan/real
+      - name: Сохранить
+        run: |
+          git config user.name "github-actions"
+          git config user.email "github-actions@users.noreply.github.com"
+          git add app/src/main/assets/www/hotels/samvan/real
+          git commit -m "Фотопанорамы интерьеров CC0 (Poly Haven) для демо-тура" || echo "нет изменений"
+          git push
