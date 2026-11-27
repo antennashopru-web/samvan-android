@@ -25,6 +25,15 @@ android {
     }
 
     signingConfigs {
+        // Тестовые сборки (пока нет постоянного ключа) подписываются этим общим отладочным ключом,
+        // чтобы новую тестовую версию можно было ставить поверх старой. Это не секрет: такой ключ
+        // годится только для проверки, настоящие релизы подписываются ключом из секретов GitHub.
+        debug {
+            storeFile rootProject.file('debug.keystore')
+            storePassword 'android'
+            keyAlias 'androiddebugkey'
+            keyPassword 'android'
+        }
         if (keystoreFile.exists()) {
             release {
                 storeFile file(keystore['storeFile'])

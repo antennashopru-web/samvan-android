@@ -7,6 +7,7 @@ local.properties
 # Ключи подписи и секреты — никогда в репозиторий
 *.jks
 *.keystore
+!/debug.keystore
 *.p12
 *-base64.txt
 keystore.properties
