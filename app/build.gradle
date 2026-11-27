@@ -75,4 +75,6 @@ kotlin {
 dependencies {
     // FileProvider: отдать скачанное обновление системному установщику
     implementation 'androidx.core:core:1.13.1'
+    // WebViewAssetLoader: встроенная версия по https-адресу (нужно 3D-туру)
+    implementation 'androidx.webkit:webkit:1.12.1'
 }

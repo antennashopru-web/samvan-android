@@ -20,7 +20,9 @@ import android.webkit.WebResourceResponse
 import android.webkit.WebSettings
 import android.webkit.WebView
 import android.webkit.WebViewClient
+import android.widget.FrameLayout
 import android.widget.Toast
+import androidx.webkit.WebViewAssetLoader
 import java.net.URISyntaxException
 
 /**
@@ -32,6 +34,18 @@ class MainActivity : Activity() {
     /** Адрес открытой страницы: мост SamvanApp отвечает только страницам самого сайта. */
     @Volatile private var pageUrl: String? = null
     private var dropHistory = false
+    /** Полноэкранный режим 3D-тура (кнопка «Во весь экран»). */
+    private val chrome = Chrome()
+    private var fullView: View? = null
+    private var fullDone: WebChromeClient.CustomViewCallback? = null
+    /**
+     * Встроенная версия отдаётся по адресу https://appassets.androidplatform.net/assets/…:
+     * так у неё обычный https-источник, и 3D-тур может рисовать фото панорам в WebGL
+     * (с file:// браузер запрещает это как «чужие» картинки).
+     */
+    private val assets by lazy {
+        WebViewAssetLoader.Builder().addPathHandler("/assets/", WebViewAssetLoader.AssetsPathHandler(this)).build()
+    }
     /** Ждёт файл, выбранный для <input type=file> (загрузка фото и документов на сайте). */
     private var filePick: ValueCallback<Array<Uri>>? = null
 
@@ -65,7 +79,7 @@ class MainActivity : Activity() {
 
         // Мост для сайта: window.SamvanApp.checkUpdate() — кнопка «Проверить обновления», version() — номер версии.
         web.addJavascriptInterface(Bridge(), "SamvanApp")
-        web.webChromeClient = Chrome()
+        web.webChromeClient = chrome
         web.webViewClient = Client()
         web.setDownloadListener { url, _, _, _, _ -> openExternal(Uri.parse(url)) }
 
@@ -146,6 +160,10 @@ class MainActivity : Activity() {
     }
 
     override fun onKeyDown(keyCode: Int, event: KeyEvent): Boolean {
+        if (keyCode == KeyEvent.KEYCODE_BACK && fullView != null) {
+            chrome.onHideCustomView()
+            return true
+        }
         if (keyCode == KeyEvent.KEYCODE_BACK && web.canGoBack()) {
             web.goBack()
             return true
@@ -203,6 +221,24 @@ class MainActivity : Activity() {
     }
 
     private inner class Chrome : WebChromeClient() {
+        override fun onShowCustomView(view: View, callback: CustomViewCallback) {
+            if (fullView != null) {
+                callback.onCustomViewHidden()
+                return
+            }
+            fullView = view
+            fullDone = callback
+            (window.decorView as FrameLayout).addView(view, FrameLayout.LayoutParams(-1, -1))
+        }
+
+        override fun onHideCustomView() {
+            val v = fullView ?: return
+            (window.decorView as FrameLayout).removeView(v)
+            fullView = null
+            fullDone?.onCustomViewHidden()
+            fullDone = null
+        }
+
         override fun onShowFileChooser(
             view: WebView,
             callback: ValueCallback<Array<Uri>>,
@@ -222,6 +258,9 @@ class MainActivity : Activity() {
     }
 
     private inner class Client : WebViewClient() {
+        override fun shouldInterceptRequest(view: WebView, request: WebResourceRequest): WebResourceResponse? =
+            assets.shouldInterceptRequest(request.url)
+
         override fun shouldOverrideUrlLoading(view: WebView, request: WebResourceRequest): Boolean {
             val uri = request.url
             if (isInternal(uri) || uri.toString().startsWith(ASSETS)) return false
@@ -265,8 +304,8 @@ class MainActivity : Activity() {
     private companion object {
         const val HOME = "https://samvan.online/"
         /** Встроенная версия приложения (assets/www): номера, магазин и контакты без сервера. */
-        const val ASSETS = "file:///android_asset/"
-        const val LOCAL = ASSETS + "www/index.html"
+        const val ASSETS = "https://appassets.androidplatform.net/"
+        const val LOCAL = ASSETS + "assets/www/index.html"
         // Цвета «Дизайна 5.0 Бенто»
         const val DARK = 0xFF111111.toInt()
         const val BACKGROUND = 0xFFECECE8.toInt()

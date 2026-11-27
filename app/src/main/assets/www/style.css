@@ -11,6 +11,7 @@
   --dark: #111111;
   --cream: #f6f6f3;
   --on-dark: rgba(255, 255, 255, 0.7);
+  --font-golos: "Golos Text", "Roboto", system-ui, sans-serif;
 }
 * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
 html, body { margin: 0; }

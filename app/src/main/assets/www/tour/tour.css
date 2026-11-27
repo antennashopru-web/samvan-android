@@ -1,0 +1,101 @@
+/* 3D-тур в формате uslugi.argeda.ru, перекрашенный в палитру SAMVAN: золото вместо красного. */
+.htour,.trooms{--red:var(--accent);--soft:var(--accent-soft);--ink:var(--foreground)}
+.htour .mono{font-variant-numeric:tabular-nums}
+.htour .tour{display:grid;grid-template-columns:260px 1fr;border:1px solid var(--line);border-radius:28px;overflow:hidden;background:var(--card)}
+.htour .tour-list{display:flex;flex-direction:column;border-right:1px solid var(--line)}
+.htour .tour-list button{all:unset;cursor:pointer;padding:14px 18px;border-bottom:1px solid var(--line);display:grid;gap:2px;font-family:inherit}
+.htour .tour-list button:focus-visible{outline:2px solid var(--red);outline-offset:-2px}
+.htour .tour-list button .n{font-size:12px;color:var(--muted)}
+.htour .tour-list button .t{font-family:var(--font-golos),sans-serif;font-weight:600;font-size:21px;line-height:1.1}
+.htour .tour-list button[aria-selected="true"]{background:var(--soft)}
+.htour .tour-list .upload{margin-top:auto;padding:16px 18px;display:grid;gap:6px;font-size:12.5px;color:var(--muted);border-top:1px solid var(--line)}
+.htour .upload label,.htour .upload-m label{cursor:pointer;color:var(--ink);font-weight:700;text-decoration:underline;text-underline-offset:3px}
+.htour .upload-m{font-size:13px;color:var(--muted);margin-top:10px}
+.htour .stage{position:relative;min-width:0;aspect-ratio:16/9;max-width:100%;background:#0d1412;touch-action:none;cursor:grab;outline:none}
+.htour .stage:active{cursor:grabbing}
+.htour .stage canvas{display:block;width:100%!important;height:100%!important}
+.htour .hud{position:absolute;left:14px;right:14px;bottom:12px;display:flex;justify-content:space-between;align-items:flex-end;gap:10px;pointer-events:none;flex-wrap:wrap}
+.htour .hud .tag{background:rgba(10,18,16,.72);color:#eef3f1;padding:8px 12px;border-radius:10px;font-size:13px;}
+.htour .hud .tag b{font-weight:800;font-size:16px;display:block}
+.htour .hud .tools{display:flex;gap:6px;pointer-events:auto;flex-wrap:wrap}
+.htour .hud .tools button{background:rgba(10,18,16,.72);color:#eef3f1;border:1px solid rgba(255,255,255,.18);padding:7px 11px;font:600 13px var(--font-golos);border-radius:9px;cursor:pointer}
+.htour .hud .tools button[hidden]{display:none}
+.htour .hint{position:absolute;top:12px;left:50%;transform:translateX(-50%);background:rgba(10,18,16,.72);color:#eef3f1;font-size:12.5px;padding:6px 12px;border-radius:99px;pointer-events:none;transition:opacity .4s;white-space:normal;width:max-content;max-width:calc(100% - 24px);text-align:center}
+.htour .hs-layer{position:absolute;inset:0;pointer-events:none;overflow:hidden}
+.htour .hs{position:absolute;left:0;top:0;pointer-events:auto;border:0;padding:0;background:none;cursor:pointer;transform-origin:0 0}
+.htour .hs .dot{display:grid;place-items:center;width:34px;height:34px;margin:-17px 0 0 -17px;border-radius:50%;background:rgba(255,255,255,.9);color:#1b2623;font:700 15px/1 var(--font-golos);box-shadow:0 0 0 6px rgba(255,255,255,.28),0 4px 14px rgba(0,0,0,.35);transition:transform .2s}
+.htour .hs:hover .dot,.htour .hs:focus-visible .dot{transform:scale(1.12)}
+.htour .hs.go .dot{background:var(--red);color:#fff;width:auto;padding:0 14px 0 12px;border-radius:99px;gap:6px;grid-auto-flow:column;font-size:13px;margin-left:-60px;animation:htour-pulse 2s infinite}
+@keyframes htour-pulse{0%,100%{box-shadow:0 0 0 6px rgba(225,37,47,.28),0 4px 14px rgba(0,0,0,.35)}50%{box-shadow:0 0 0 12px rgba(225,37,47,.08),0 4px 14px rgba(0,0,0,.35)}}
+.htour .hs .lbl{display:block;position:absolute;left:22px;top:-14px;background:rgba(10,18,16,.82);color:#eef3f1;font:500 12.5px/1.3 var(--font-golos);padding:6px 10px;border-radius:6px;opacity:0;transform:translateX(-4px);transition:.2s;pointer-events:none;max-width:240px;white-space:normal;width:max-content}
+.htour .hs:hover .lbl,.htour .hs:focus-visible .lbl,.htour .hs.open .lbl{opacity:1;transform:none}
+.htour .hs.go .lbl{display:none}
+.htour .doorfx{position:absolute;inset:0;perspective:1400px;pointer-events:none;opacity:0;transition:opacity .25s}
+.htour .doorfx.on{opacity:1}
+.htour .doorfx .leaf{position:absolute;inset:0;transform-origin:0 50%;background:linear-gradient(90deg,rgba(0,0,0,.18),transparent 6%),repeating-linear-gradient(90deg,#7a5639 0 3px,#6d4c32 3px 9px,#7f5b3d 9px 14px);box-shadow:inset 0 0 0 18px rgba(0,0,0,.12),inset 0 0 80px rgba(0,0,0,.45)}
+.htour .doorfx .leaf::before{content:"";position:absolute;inset:12% 14%;border:3px solid rgba(0,0,0,.18);border-radius:3px}
+.htour .doorfx .leaf::after{content:"";position:absolute;right:7%;top:50%;width:46px;height:10px;border-radius:5px;background:linear-gradient(#e2c27f,#a9813c);box-shadow:0 2px 4px rgba(0,0,0,.4)}
+.htour .doorfx.swing .leaf{transform:rotateY(-108deg);transition:transform 1s cubic-bezier(.5,.05,.3,1)}
+.htour .ia-tip{position:absolute;left:0;top:0;pointer-events:none;background:rgba(10,18,16,.85);color:#eef3f1;font:600 13px/1.3 var(--font-golos);padding:6px 10px;border-radius:6px;white-space:nowrap;z-index:2}
+.htour .ia-tip[hidden]{display:none}
+.htour .ia-chips{display:grid;gap:8px;margin-top:12px}
+.htour .ia-chips[hidden]{display:none}
+.htour .ia-chips .row{display:flex;flex-wrap:wrap;gap:6px;align-items:center}
+.htour .ia-chips .cap{font-size:12px;color:var(--muted);text-transform:uppercase;letter-spacing:.06em;font-weight:700;width:100%}
+.htour .chip{font:600 13px var(--font-golos);padding:7px 12px;border-radius:99px;border:1px solid var(--line);background:var(--card);color:var(--ink);display:inline-flex;align-items:center;gap:7px;cursor:pointer}
+.htour .chip .led{width:8px;height:8px;border-radius:50%;background:var(--line)}
+.htour .chip[aria-pressed="true"]{border-color:var(--red);background:var(--soft);color:var(--ink)}
+.htour .chip[aria-pressed="true"] .led{background:var(--red);box-shadow:0 0 6px var(--red)}
+.htour .chip.go{background:transparent}
+.htour .fallback{position:absolute;inset:0;display:grid;place-items:center;color:#cfd8d4;text-align:center;padding:20px;font-size:15px;z-index:3}
+.htour .fallback[hidden]{display:none}
+.trooms{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:18px}
+.troom{background:var(--card);border:1px solid var(--line);border-radius:20px;overflow:hidden}
+.troom .bd{padding:18px 20px;display:grid;gap:10px}
+.troom h4{font-size:17px}
+.troom .specs{display:flex;gap:12px;flex-wrap:wrap;font-size:13px;color:var(--muted)}
+.troom .ft{display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap;border-top:1px solid var(--line);padding-top:12px}
+.troom .pr{color:var(--red)}
+.troom .acts{display:flex;gap:8px;flex-wrap:wrap}
+@media (max-width:980px){.htour .tour{grid-template-columns:1fr}.htour .tour-list{flex-direction:row;overflow-x:auto;border-right:0;border-bottom:1px solid var(--line)}.htour .tour-list button{border-bottom:0;border-right:1px solid var(--line);white-space:nowrap}.htour .tour-list .upload{display:none}.htour .stage{aspect-ratio:4/3}.htour .hud .tag{font-size:12px;padding:6px 10px}.trooms{grid-template-columns:1fr}}
+/* v2: TV player on the 3D screen + link field */
+.htour .stage{overflow:hidden}
+.htour .tv-ov{position:absolute;left:0;top:0;width:1280px;height:720px;transform-origin:0 0;background:#000;display:none;z-index:1}
+.htour .tv-ov iframe,.htour .tv-ov video{display:block;width:100%;height:100%;border:0;background:#000}
+.htour .hud,.htour .hint{z-index:3}
+.htour .tvrow .tvurl{flex:1 1 280px;min-width:0;font:500 14px var(--font-golos);padding:8px 12px;border:1px solid var(--line);border-radius:99px;background:var(--card);color:var(--ink)}
+.htour .tvrow .tvurl:focus{outline:2px solid var(--red);outline-offset:1px}
+.htour .tvrow .chip.on{background:var(--red);border-color:var(--red);color:#fff}
+.htour .tvrow .tvmsg{width:100%;font-size:13px;color:var(--muted)}
+.htour .tvrow .tvmsg:empty{display:none}
+
+/* Узкая колонка на странице номера: список комнат над сценой, как на телефоне. */
+.htour.compact .tour{grid-template-columns:1fr}
+/* На телефоне вертикальный свайп по туру прокручивает страницу, горизонтальный поворачивает вид. */
+.htour.compact .stage{touch-action:pan-y}
+.htour.compact .tour-list{flex-direction:row;overflow-x:auto;border-right:0;border-bottom:1px solid var(--line)}
+.htour.compact .tour-list button{border-bottom:0;border-right:1px solid var(--line);white-space:nowrap}
+.htour.compact .tour-list .upload{display:none}
+
+/* Не прятать тур под липкой шапкой при переходе «Смотреть в 3D». */
+.htour{scroll-margin-top:100px}
+/* На широком экране сцена тянется на всю высоту списка комнат, без пустоты снизу. */
+@media (min-width:981px){.htour:not(.compact) .stage{aspect-ratio:auto;min-height:560px}}
+
+/* Телефон: панорама выше, подписи компактные и не закрывают обзор. */
+@keyframes htour-fade{0%,75%{opacity:1}100%{opacity:0}}
+@media (max-width:640px){
+  .htour .tour{border-radius:20px}
+  .htour .stage{aspect-ratio:4/5}
+  .htour .hint{top:8px;font-size:11.5px;padding:5px 10px;animation:htour-fade 5s forwards}
+  .htour .hud{left:8px;right:8px;bottom:8px;gap:6px}
+  .htour .hud .tag{font-size:0;padding:5px 9px;border-radius:8px;max-width:45%}
+  .htour .hud .tag b{font-size:12.5px;font-weight:700;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .htour .hud .tools{gap:4px;justify-content:flex-end}
+  .htour .hud .tools button{padding:5px 8px;font-size:11.5px;border-radius:8px}
+  .htour .hud .tools #btnRotate{display:none}
+  .htour .hs .dot{width:28px;height:28px;margin:-14px 0 0 -14px;font-size:13px;box-shadow:0 0 0 4px rgba(255,255,255,.25),0 3px 10px rgba(0,0,0,.35)}
+  .htour .hs.go .dot{font-size:12px;padding:0 10px;margin-left:-48px}
+  .htour .hs .lbl{max-width:170px;font-size:12px;padding:5px 8px}
+  .htour .ia-tip{font-size:12px}
+}

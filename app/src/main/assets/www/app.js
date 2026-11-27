@@ -113,6 +113,9 @@
       '<div class="card stat"><b>' + HOTEL.rooms + '</b><span class="muted small">номеров</span></div>' +
       '<div class="card stat"><b>24/7</b><span class="muted small">ресепшен</span></div>' +
       "</div>" +
+      '<a class="card room" href="#tour"><div class="ph" style="height:170px"><img src="hotels/samvan/pano_lux.jpg" alt=""></div>' +
+      '<div class="body"><p class="eyebrow">3D-тур</p><p class="h2" style="margin:0;font-size:20px">Посмотрите номера в 3D</p>' +
+      '<p class="muted small">Осмотритесь, откройте дверь в ванную, включите вечерний свет</p></div></a>' +
       '<a class="card dark pad" href="#shop" style="display:grid;gap:6px"><p class="eyebrow">Магазин в номер</p>' +
       '<p class="h2" style="margin:0">Завтрак, соки, шашлык и массаж</p><p class="muted small">Выберите, а мы привезём в номер</p></a>' +
       '<p class="h2">Номера</p>' + D.rooms.map(roomCard).join("") +
@@ -142,7 +145,9 @@
       '<p class="price">' + rub(r.price) + " <small>за ночь · до " + guests(r.capacity) + "</small></p>" +
       "<p>" + esc(r.description) + "</p>" +
       '<div class="chips">' + r.amenities.map(function (a) { return '<span class="chip">' + esc(a) + "</span>"; }).join("") + "</div>" +
-      '<a class="btn" href="#book/' + r.slug + '">Забронировать</a></div></div>'
+      '<div class="btn-row"><a class="btn" href="#book/' + r.slug + '">Забронировать</a>' +
+      (T.bySlug[r.slug] ? '<a class="btn btn-dark" href="#tour/' + T.bySlug[r.slug] + '">Смотреть в 3D</a>' : "") +
+      "</div></div></div>"
     );
   }
   function itemCard(s) {
@@ -274,6 +279,55 @@
     );
   }
 
+  // ---------- 3D-тур (тот же, что на сайте: three.js + tour3d.js) ----------
+  var T = window.SAMVAN_TOUR;
+  var stopTour = null;
+  function loadScript(src) {
+    return new Promise(function (ok, fail) {
+      if (document.querySelector('script[data-src="' + src + '"]')) return ok();
+      var s = document.createElement("script");
+      s.src = src;
+      s.setAttribute("data-src", src);
+      s.onload = ok;
+      s.onerror = fail;
+      document.body.appendChild(s);
+    });
+  }
+  function tourPage(start) {
+    return (
+      '<div class="page"><p class="eyebrow">3D-тур</p><h1 class="title">Номера <em>в 3D</em></h1>' +
+      '<p class="muted small">Потяните, чтобы осмотреться. Нажимайте на точки и на дверь. Фото пока демонстрационные.</p>' +
+      '<div class="htour compact" id="htour"><div class="tour">' +
+      '<div class="tour-list" role="tablist" id="tourList"></div>' +
+      '<div class="stage" id="stage"><div class="fallback" id="tourFallback" hidden>3D не запускается на этом телефоне.</div>' +
+      '<div class="hs-layer" id="hsLayer"></div><div class="ia-tip" id="iaTip" hidden></div>' +
+      '<div class="doorfx" id="doorfx"><div class="leaf"></div></div>' +
+      '<div class="hint" id="hint">Потяните, чтобы осмотреться · нажмите на точки и на дверь</div>' +
+      '<div class="hud"><div class="tag" id="tag"><b>' + esc(T.name) + "</b>загрузка 3D…</div>" +
+      '<div class="tools"><button type="button" id="btnDoor" hidden>Открыть дверь</button>' +
+      '<button type="button" id="btnLight" aria-pressed="false">Вечер</button>' +
+      '<button type="button" id="btnRotate" aria-pressed="true">Пауза</button>' +
+      '<button type="button" id="btnFull">Во весь экран</button></div></div></div></div>' +
+      '<div class="ia-chips" id="iaChips" hidden></div>' +
+      '<input type="file" id="pano" accept="image/*" hidden>' +
+      '<p class="upload-m"><label for="pano">Загрузить своё 360°-фото</label> — панорама 2:1 с телефона или камеры 360°.</p></div>' +
+      (start && T.bySlugInv[start] ? '<a class="btn" href="#book/' + T.bySlugInv[start] + '">Забронировать этот номер</a>' : '<a class="btn" href="#book">Забронировать номер</a>') +
+      "</div>"
+    );
+  }
+  T.bySlugInv = {};
+  for (var k in T.bySlug) T.bySlugInv[T.bySlug[k]] = k;
+  function startTour(start) {
+    var root = document.getElementById("htour");
+    loadScript("tour/three.min.js").then(function () { return loadScript("tour/tour3d.js"); }).then(function () {
+      if (!document.body.contains(root)) return;
+      stopTour = window.ArgedaHotelTour(root, { base: T.base, rooms: T.rooms, interactive: T.interactive, start: start || undefined });
+    }, function () {
+      var f = document.getElementById("tourFallback");
+      if (f) f.hidden = false;
+    });
+  }
+
   // ---------- маршруты ----------
   function render() {
     var h = (location.hash || "#home").slice(1).split("/");
@@ -287,12 +341,15 @@
       case "cart": html = cartPage(); tab = "shop"; break;
       case "book": html = bookPage(arg); tab = "rooms"; break;
       case "contacts": html = contacts(); break;
+      case "tour": html = tourPage(arg); tab = "rooms"; break;
       default: html = home(); tab = "home";
     }
+    if (stopTour) { try { stopTour(); } catch (e) {} stopTour = null; }
     app.innerHTML = html;
     window.scrollTo(0, 0);
     [].forEach.call(document.querySelectorAll(".tabs a"), function (a) { a.classList.toggle("on", a.getAttribute("data-tab") === tab); });
     if (page === "book") refreshBook();
+    if (page === "tour") startTour(arg);
   }
   function refreshBook() { document.getElementById("send").innerHTML = sendBlock(bookText()); }
   function refreshOrder() {
