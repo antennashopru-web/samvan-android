@@ -1,0 +1,45 @@
+name: Панорамы 8K (загрузка)
+
+# Служебный: настоящие фотопанорамы (Poly Haven, CC0) в полном разрешении 8192×4096.
+# В hotel_room закрашивается отражение камеры на штативе в зеркале.
+on:
+  push:
+    paths: ['.github/workflows/panoramas.yml']
+
+permissions:
+  contents: write
+
+jobs:
+  fetch:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Скачать
+        run: |
+          pip install -q pillow opencv-python-headless numpy
+          cd app/src/main/assets/www/hotels/samvan/real
+          for id in hotel_room lythwood_room relax_inn_seaview_suite glasshouse_interior en_suite modern_bathroom; do
+            curl -sfL "https://dl.polyhaven.org/file/ph-assets/HDRIs/extra/Tonemapped%20JPG/$id.jpg" -o "/tmp/$id.jpg"
+            python3 - "$id" <<'PY'
+          import sys, cv2, numpy as np
+          i = sys.argv[1]
+          im = cv2.imread(f'/tmp/{i}.jpg')
+          h, w = im.shape[:2]
+          print(i, w, h)
+          if (w, h) != (8192, 4096):
+              im = cv2.resize(im, (8192, 4096), interpolation=cv2.INTER_AREA); h, w = 4096, 8192
+          if i == 'hotel_room':
+              m = np.zeros((h, w), np.uint8)
+              m[int(h*.488):int(h*.535), int(w*.8285):int(w*.8395)] = 255
+              im = cv2.inpaint(im, m, 9, cv2.INPAINT_TELEA)
+          cv2.imwrite(f'{i}.jpg', im, [cv2.IMWRITE_JPEG_QUALITY, 80, cv2.IMWRITE_JPEG_PROGRESSIVE, 1, cv2.IMWRITE_JPEG_OPTIMIZE, 1])
+          PY
+          done
+          ls -la
+      - name: Сохранить
+        run: |
+          git config user.name "github-actions"
+          git config user.email "github-actions@users.noreply.github.com"
+          git add app/src/main/assets/www/hotels/samvan/real
+          git commit -m "Фотопанорамы 8K, без отражения камеры" || echo "нет изменений"
+          git push
