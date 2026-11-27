@@ -1,0 +1,24 @@
+name: Панорамы (поиск)
+
+# Служебный: ищет фотопанорамы интерьеров с лицензией CC0 на Poly Haven для демо-тура.
+on:
+  workflow_dispatch:
+  push:
+    paths: ['.github/workflows/panoramas.yml']
+
+permissions:
+  contents: read
+
+jobs:
+  list:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Список интерьеров
+        run: |
+          curl -s "https://api.polyhaven.com/assets?t=hdris&c=indoor" -o indoor.json
+          python3 - <<'PY'
+          import json
+          d=json.load(open('indoor.json'))
+          for k,v in sorted(d.items()):
+              print(k,'|',v.get('name'),'|',','.join(v.get('categories',[])),'|',','.join(v.get('tags',[]))[:150])
+          PY
