@@ -121,14 +121,41 @@ function buildRoom(cfg){
 
 let panoMat=null,lightK=0,lightT=0;const lightCol=k=>new THREE.Color(1,1,1).lerp(new THREE.Color(0.48,0.37,0.27),k);
 let lim=null; /* {h,v} angular size of a partial panorama, radians */
-function buildArc(img,hDeg){
-  scene=new THREE.Scene();scene.background=new THREE.Color(0x0d1412);
-  const tex=new THREE.Texture(img);tex.needsUpdate=true;if('encoding' in tex)tex.encoding=THREE.sRGBEncoding;
-  const H=hDeg*Math.PI/180,V=H*img.height/img.width;lim={h:H,v:V};
-  const geo=new THREE.SphereGeometry(50,96,64,1.5*Math.PI-H/2,H,Math.PI/2-V/2,V);geo.scale(-1,1,1);
-  panoMat=new THREE.MeshBasicMaterial({map:tex});panoMat.color.copy(lightCol(lightK));
-  scene.add(new THREE.Mesh(geo,panoMat));
+/* SAMVAN: панорама может быть из нескольких вертикальных частей (8K = две 4096×4096), так её тянут и
+   телефоны с пределом текстуры 4096. Если телефон не тянет и часть, она уменьшается на холсте. */
+function fitTex(img){
+  const max=(renderer&&renderer.capabilities.maxTextureSize)||4096;
+  if(img.width<=max&&img.height<=max)return new THREE.Texture(img);
+  const k=Math.min(max/img.width,max/img.height),c=document.createElement('canvas');
+  c.width=Math.floor(img.width*k);c.height=Math.floor(img.height*k);c.getContext('2d').drawImage(img,0,0,c.width,c.height);
+  return new THREE.CanvasTexture(c);
+}
+function dropScene(){
+  if(!scene||!scene.userData.pano)return;
+  scene.traverse(o=>{if(o.geometry)o.geometry.dispose();if(o.material){if(o.material.map)o.material.map.dispose();o.material.dispose();}});
+}
+function buildArc(imgs,hDeg){
+  if(!Array.isArray(imgs))imgs=[imgs];
+  dropScene();
+  scene=new THREE.Scene();scene.userData.pano=true;scene.background=new THREE.Color(0x0d1412);
+  const W=imgs.reduce((a,i)=>a+i.width,0),Hpx=imgs[0].height;
+  const H=hDeg*Math.PI/180,V=H*Hpx/W;lim={h:H,v:V};
+  let phi=1.5*Math.PI-H/2;panoMat=[];
+  for(const img of imgs){
+    const tex=fitTex(img);tex.needsUpdate=true;if('encoding' in tex)tex.encoding=THREE.sRGBEncoding;
+    if(imgs.length>1){tex.generateMipmaps=false;tex.minFilter=THREE.LinearFilter;}
+    const part=H*img.width/W,seg=Math.max(8,Math.round(96*img.width/W));
+    const geo=new THREE.SphereGeometry(50,seg,64,phi,part,Math.PI/2-V/2,V);geo.scale(-1,1,1);phi+=part;
+    const m=new THREE.MeshBasicMaterial({map:tex});m.color.copy(lightCol(lightK));panoMat.push(m);
+    scene.add(new THREE.Mesh(geo,m));
+  }
   camera.position.set(0,0,0);
+}
+/* Файлы части: name_0.jpg, name_1.jpg… (tiles = число частей), иначе один файл. */
+function loadPano(src,tiles){
+  if(!tiles||tiles<2)return loadImg(src);
+  const b=src.replace(/\.jpg$/,'');
+  return Promise.all(Array.from({length:tiles},(_,k)=>loadImg(`${b}_${k}.jpg`)));
 }
 let autoDir=1;
 function clampView(){
@@ -140,7 +167,7 @@ function clampView(){
 }
 function buildPano(img){
   lim=null;panoMat=null;setSpots([]);
-  scene=new THREE.Scene();
+  dropScene();scene=new THREE.Scene();scene.userData.pano=true;
   const tex=new THREE.Texture(img);tex.needsUpdate=true;if('encoding' in tex)tex.encoding=THREE.sRGBEncoding;
   const geo=new THREE.SphereGeometry(50,64,40);geo.scale(-1,1,1);
   scene.add(new THREE.Mesh(geo,new THREE.MeshBasicMaterial({map:tex})));
@@ -170,7 +197,7 @@ function loop(){
   camera.fov=fov;camera.updateProjectionMatrix();
   const t=new THREE.Vector3(Math.sin(yaw)*-Math.cos(pitch),Math.sin(pitch),-Math.cos(yaw)*Math.cos(pitch)).add(camera.position);
   camera.lookAt(t);
-  if(panoMat&&Math.abs(lightK-lightT)>.001){lightK+=(lightT-lightK)*.08;panoMat.color.copy(lightCol(lightK));}
+  if(panoMat&&Math.abs(lightK-lightT)>.001){lightK+=(lightT-lightK)*.08;panoMat.forEach(m=>m.color.copy(lightCol(lightK)));}
   renderer.render(scene,camera);placeSpots();placeTV();
 }
 
@@ -236,7 +263,7 @@ async function walk(sp){
   if(busy)return;busy=true;setAuto(false);const g0=gen;hsLayer.querySelectorAll('.hs').forEach(x=>x.hidden=true);
   const r=ROOMS.find(x=>x.id===current);
   const toBath=sp.go!=='back',src=toBath?`${base}${r.bath}.jpg`:r.pano;
-  const imgP=loadImg(src);
+  const imgP=loadPano(src,toBath?(BATHS[r.bath]||{}).tiles:r.tiles);
   const d=dirOf(sp.u,sp.v),ty=-Math.atan2(d.x,-d.z),tp=Math.asin(d.y),y0=yaw,p0=pitch,f0=fov;
   const reduce=matchMedia('(prefers-reduced-motion: reduce)').matches;
   if(!reduce)await tween(700,k=>{yaw=y0+(ty-y0)*k;pitch=p0+(tp-p0)*k;fov=f0+(38-f0)*k;});
@@ -262,16 +289,16 @@ function showRoom(id){
   if(!renderer)return;
   const fallback=()=>{lim=null;panoMat=null;setSpots([]);yaw=0;pitch=-0.08;fov=72;buildRoom(r.cfg);};
   if(!r.pano){fallback();return;}
-  loadImg(r.pano).then(img=>{if(current!==id)return;pitch=-0.05;fov=70;buildArc(img,r.arc||200);yaw=yaw0(r);roomSpots(r);}).catch(()=>{if(current===id)fallback();});
+  loadPano(r.pano,r.tiles).then(img=>{if(current!==id)return;pitch=-0.05;fov=70;buildArc(img,r.arc||200);yaw=yaw0(r);roomSpots(r);}).catch(()=>{if(current===id)fallback();});
 }
-function loadPano(file){
+function loadUserPano(file){
   if(!file||!renderer)return;iaExit();current=null;const rd=new FileReader();
   rd.onload=()=>{const img=new Image();img.onload=()=>{buildPano(img);yaw=0;pitch=0;fov=75;
     [...list.querySelectorAll('button')].forEach(b=>b.setAttribute('aria-selected',false));
     tag.innerHTML='<b>Ваша панорама</b>';tag.append(file.name);root.scrollIntoView({behavior:'smooth'});};img.src=rd.result;};
   rd.readAsDataURL(file);
 }
-root.querySelector('#pano').onchange=e=>loadPano(e.target.files[0]);
+root.querySelector('#pano').onchange=e=>loadUserPano(e.target.files[0]);
 
 /* ---------- Interactive suite: a real 3D model with things to switch on, open and walk to ---------- */
 let iaMode=false,IA=[],iaById={},iaWalk=null,iaRing=null,iaHot=null,iaNightK=0,iaNightT=0,iaRefs={};

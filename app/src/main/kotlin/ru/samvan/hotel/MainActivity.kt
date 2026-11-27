@@ -1,5 +1,8 @@
 package ru.samvan.hotel
 
+import androidx.core.view.WindowCompat
+import androidx.core.view.WindowInsetsCompat
+import androidx.core.view.WindowInsetsControllerCompat
 import android.annotation.SuppressLint
 import android.app.Activity
 import android.content.ActivityNotFoundException
@@ -243,11 +246,18 @@ class MainActivity : Activity() {
             fullView = view
             fullDone = callback
             (window.decorView as FrameLayout).addView(view, FrameLayout.LayoutParams(-1, -1))
+            // Во весь экран: прячем строку состояния и кнопки «назад / домой», иначе они лежат поверх
+            // кнопок тура. Появляются по свайпу от края и сами прячутся обратно.
+            WindowCompat.getInsetsController(window, window.decorView).apply {
+                systemBarsBehavior = WindowInsetsControllerCompat.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE
+                hide(WindowInsetsCompat.Type.systemBars())
+            }
         }
 
         override fun onHideCustomView() {
             val v = fullView ?: return
             (window.decorView as FrameLayout).removeView(v)
+            WindowCompat.getInsetsController(window, window.decorView).show(WindowInsetsCompat.Type.systemBars())
             fullView = null
             fullDone?.onCustomViewHidden()
             fullDone = null

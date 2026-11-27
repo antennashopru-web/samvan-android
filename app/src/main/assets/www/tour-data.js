@@ -62,6 +62,7 @@ window.SAMVAN_TOUR = {
     "desk": true
    },
    "arc": 360,
+   "tiles": 2,
    "look": 0.8
   },
   {
@@ -126,6 +127,7 @@ window.SAMVAN_TOUR = {
    },
    "price": 4900,
    "arc": 360,
+   "tiles": 2,
    "look": 0.74
   },
   {
@@ -188,6 +190,7 @@ window.SAMVAN_TOUR = {
    },
    "price": 6900,
    "arc": 360,
+   "tiles": 2,
    "look": 0.55
   },
   {
@@ -237,6 +240,7 @@ window.SAMVAN_TOUR = {
    },
    "price": 7900,
    "arc": 360,
+   "tiles": 2,
    "look": 0.4
   }
  ],
@@ -257,6 +261,7 @@ window.SAMVAN_TOUR = {
  "baths": {
   "real/en_suite": {
    "arc": 360,
+   "tiles": 2,
    "look": 0.3,
    "name": "Ванная комната",
    "info": "душевая кабина, раковина, полотенца",
@@ -279,6 +284,7 @@ window.SAMVAN_TOUR = {
   },
   "real/modern_bathroom": {
    "arc": 360,
+   "tiles": 2,
    "look": 0.45,
    "name": "Ванная комната",
    "info": "ванна, душ, полотенцесушитель",

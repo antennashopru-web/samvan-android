@@ -128,3 +128,5 @@ h1, h2, h3, p { margin: 0; }
   .htour.compact .hud .tag { max-width: 100%; }
   .htour.compact .hud .tools { justify-content: flex-start; }
 }
+/* Во весь экран: кнопки тура не прячутся под вырезом и системными кнопками */
+.htour .stage:fullscreen .hud { bottom: calc(16px + env(safe-area-inset-bottom, 0px)); left: calc(12px + env(safe-area-inset-left, 0px)); right: calc(12px + env(safe-area-inset-right, 0px)); }
