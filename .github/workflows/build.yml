@@ -110,6 +110,21 @@ jobs:
         if: github.event_name == 'push' && github.ref == 'refs/heads/main' && env.SIGNED != '1'
         run: echo "::warning::Секретов KEYSTORE_BASE64 и KEYSTORE_PASSWORD нет — собран неподписанный APK, релиз не выпущен."
 
+      # Пока постоянного ключа нет: тестовая сборка с отладочной подписью, чтобы приложение можно было
+      # поставить и посмотреть. Выходит как пре-релиз «test» (не «latest»), автообновление его не видит.
+      # Файл samvan-test.apk не подходит под шаблон samvan-КОД.apk, поэтому гостям не предлагается.
+      - name: Тестовая сборка без ключа
+        if: github.event_name == 'push' && github.ref == 'refs/heads/main' && env.SIGNED != '1'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          ./gradlew --no-daemon -PversionCode=$((100 + VERSION_CODE)) -PversionName=$VERSION_NAME-test assembleDebug
+          cp app/build/outputs/apk/debug/app-debug.apk samvan-test.apk
+          gh release delete test --yes --cleanup-tag 2>/dev/null || true
+          gh release create test samvan-test.apk --target "$GITHUB_SHA" --prerelease --latest=false \
+            --title "SAMVAN $VERSION_NAME — тестовая сборка" \
+            --notes "Тестовая версия с временной подписью, только чтобы посмотреть. Когда выйдет версия с постоянным ключом, эту нужно удалить и поставить новую."
+
       - name: Удаление ключа
         if: always()
         run: rm -f keystore.properties "$RUNNER_TEMP/samvan.p12"
