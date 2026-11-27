@@ -77,6 +77,25 @@
     return out;
   }
 
+  // ---------- профиль гостя и история (только в памяти этого телефона) ----------
+  function load(key, def) { try { return JSON.parse(localStorage.getItem(key) || "null") || def; } catch (e) { return def; } }
+  function store(key, val) { try { localStorage.setItem(key, JSON.stringify(val)); } catch (e) {} }
+  var profile = load("samvan-profile", {});
+  var history = load("samvan-history", []);
+  function remember(entry) {
+    if (history.length && history[0].text === entry.text) return; // та же заявка ещё раз
+    entry.at = Date.now();
+    history.unshift(entry);
+    history = history.slice(0, 50);
+    store("samvan-history", history);
+  }
+  function guestLines() {
+    var t = "";
+    if (profile.name) t += "\nГость: " + profile.name;
+    if (profile.phone) t += "\nТелефон: " + profile.phone;
+    return t;
+  }
+
   // ---------- отправка заявки на ресепшен ----------
   function sendBlock(text) {
     var sms = "sms:" + HOTEL.tel + "?body=" + encodeURIComponent(text);
@@ -216,7 +235,7 @@
       }).join("") +
       '<div class="total" style="margin-top:12px"><span>Итого</span><span>' + rub(sum) + "</span></div></div>" +
       '<div class="card pad" style="display:grid;gap:12px">' +
-      '<label class="field">Номер комнаты или имя гостя<input id="who" autocomplete="name"></label>' +
+      '<label class="field">Номер комнаты или имя гостя<input id="who" autocomplete="name" value="' + esc(profile.room || profile.name || "") + '"></label>' +
       '<label class="field">Когда привезти<input id="when" placeholder="например, завтра к 9:00"></label>' +
       '<label class="field">Комментарий<textarea id="note"></textarea></label></div>' +
       '<div id="send">' + sendBlock(orderText(lines)) + "</div></div>"
@@ -230,7 +249,7 @@
     if (v("who")) t += "\nНомер / гость: " + v("who");
     if (v("when")) t += "\nКогда: " + v("when");
     if (v("note")) t += "\nКомментарий: " + v("note");
-    return t;
+    return t + guestLines();
   }
   function isoDate(d) {
     var p = function (n) { return (n < 10 ? "0" : "") + n; };
@@ -249,7 +268,7 @@
       '<div class="grid2"><label class="field">Заезд<input type="date" id="in" value="' + isoDate(today) + '" min="' + isoDate(today) + '"></label>' +
       '<label class="field">Выезд<input type="date" id="out" value="' + isoDate(tomorrow) + '" min="' + isoDate(tomorrow) + '"></label></div>' +
       '<label class="field">Гостей<input type="number" id="guests" min="1" max="6" value="2"></label>' +
-      '<label class="field">Имя<input id="name" autocomplete="name"></label>' +
+      '<label class="field">Имя<input id="name" autocomplete="name" value="' + esc(profile.name || "") + '"></label>' +
       '<p class="muted small" id="calc"></p></div>' +
       '<div id="send"></div></div>'
     );
@@ -269,6 +288,7 @@
       "Гостей: " + v("guests");
     if (nights) t += "\nНочей: " + nights + ", ориентировочно " + rub(nights * r.price);
     if (v("name").trim()) t += "\nИмя: " + v("name").trim();
+    if (profile.phone) t += "\nТелефон: " + profile.phone;
     return t;
   }
   function contacts() {
@@ -288,6 +308,35 @@
       '<div class="fact"><span>Питомцы</span><b>до 5 кг, платно</b></div>' +
       '<div class="fact"><span>Завтрак</span><b>под заказ</b></div>' +
       "</div></div>"
+    );
+  }
+
+  function when(ms) {
+    var d = new Date(ms);
+    return d.toLocaleDateString("ru-RU", { day: "numeric", month: "long" }) + ", " + d.toLocaleTimeString("ru-RU", { hour: "2-digit", minute: "2-digit" });
+  }
+  function profilePage() {
+    var initials = (profile.name || "Гость").trim().split(/\s+/).map(function (w) { return w[0]; }).join("").slice(0, 2).toUpperCase();
+    return (
+      '<div class="page"><p class="eyebrow">Профиль</p><h1 class="title">Мой <em>аккаунт</em></h1>' +
+      '<div class="card pad dark profile-head"><span class="avatar">' + esc(initials) + '</span><div><p class="h2" style="margin:0;font-size:20px">' +
+      esc(profile.name || "Гость SAMVAN") + '</p><p class="muted small">' + esc(profile.phone || "Заполните данные, и мы подставим их в заявки") + "</p></div></div>" +
+      '<div class="card pad" style="display:grid;gap:12px" id="profileForm">' +
+      '<label class="field">Имя и фамилия<input data-p="name" autocomplete="name" value="' + esc(profile.name || "") + '"></label>' +
+      '<label class="field">Телефон<input data-p="phone" type="tel" autocomplete="tel" placeholder="+7" value="' + esc(profile.phone || "") + '"></label>' +
+      '<label class="field">Номер комнаты (если вы уже у нас)<input data-p="room" inputmode="numeric" value="' + esc(profile.room || "") + '"></label>' +
+      '<p class="muted small">Сохраняется само. Данные хранятся только на этом телефоне и никуда не отправляются, пока вы сами не отправите заявку.</p></div>' +
+      '<p class="h2">История</p>' +
+      (history.length ? history.map(function (h, i) {
+        return '<details class="card pad hist"><summary><span class="hist-ico">' + (h.kind === "book" ? "🛏" : "🛍") + "</span>" +
+          '<span class="hist-main"><b>' + esc(h.title) + '</b><span class="muted small">' + when(h.at) + "</span></span>" +
+          (h.sum ? '<span class="hist-sum">' + rub(h.sum) + "</span>" : "") + "</summary>" +
+          '<div class="preview" style="margin-top:12px">' + esc(h.text) + "</div>" +
+          (h.items ? '<button class="btn btn-outline" style="margin-top:10px;width:100%" data-repeat="' + i + '">Повторить заказ</button>' : "") +
+          "</details>";
+      }).join("") + '<button class="btn btn-outline" data-clear-history>Очистить историю</button>'
+      : '<div class="card pad"><p class="muted">Здесь появятся ваши заявки на бронь и заказы в номер после отправки SMS или звонка.</p></div>') +
+      "</div>"
     );
   }
 
@@ -353,6 +402,7 @@
       case "cart": html = cartPage(); tab = "shop"; break;
       case "book": html = bookPage(arg); tab = "rooms"; break;
       case "contacts": html = contacts(); break;
+      case "profile": html = profilePage(); break;
       case "tour": html = tourPage(arg); tab = "rooms"; break;
       default: html = home(); tab = "home";
     }
@@ -404,7 +454,37 @@
     }
     else { toast("Добавлено: " + item(slug).name); if (location.hash === "#shop") render(); }
   });
+  // Отправка заявки (SMS, звонок или копия текста) попадает в историю профиля.
+  document.addEventListener("click", function (e) {
+    var a = e.target.closest("#send a, #send [data-copy]");
+    if (a) {
+      var text = (document.getElementById("preview") || {}).textContent || "";
+      if (location.hash === "#cart") {
+        var lines = cartLines(), items = {};
+        lines.forEach(function (l) { items[l.s.slug] = l.q; });
+        remember({ kind: "order", title: "Заказ в номер · " + lines.length + " поз.", sum: total(lines), text: text, items: items });
+      } else {
+        var r = room((document.getElementById("room") || {}).value);
+        var calc = (document.getElementById("calc") || {}).textContent || "";
+        var m = calc.match(/= ([\d\s\u00a0]+)₽/);
+        remember({ kind: "book", title: "Бронь · " + (r ? r.name : "номер"), sum: m ? +m[1].replace(/\D/g, "") : 0, text: text });
+      }
+      return;
+    }
+    var rp = e.target.closest("[data-repeat]");
+    if (rp) {
+      var h = history[+rp.getAttribute("data-repeat")];
+      if (h && h.items) { for (var k in h.items) if (item(k)) cart[k] = (cart[k] || 0) + h.items[k]; saveCart(); location.hash = "#cart"; }
+      return;
+    }
+    if (e.target.closest("[data-clear-history]")) { history = []; store("samvan-history", history); render(); }
+  });
   document.addEventListener("input", function (e) {
+    if (e.target.hasAttribute && e.target.hasAttribute("data-p")) {
+      profile[e.target.getAttribute("data-p")] = e.target.value.trim();
+      store("samvan-profile", profile);
+      return;
+    }
     if (location.hash.indexOf("#book") === 0) { fixBook(e.target); refreshBook(); }
     else if (location.hash === "#cart") refreshOrder();
   });
