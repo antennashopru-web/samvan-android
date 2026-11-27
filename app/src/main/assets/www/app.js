@@ -52,6 +52,19 @@
     var b = document.getElementById("cartBadge");
     b.hidden = n === 0;
     b.textContent = n;
+    updateFab();
+  }
+  // Плавающая кнопка корзины: видна в магазине и на карточке товара, пока в корзине что-то есть.
+  function updateFab() {
+    var f = document.getElementById("cartFab");
+    if (!f) return;
+    var page = (location.hash || "#home").slice(1).split("/")[0];
+    var lines = cartLines(), n = 0;
+    lines.forEach(function (l) { n += l.q; });
+    f.hidden = !n || (page !== "shop" && page !== "item");
+    document.body.classList.toggle("has-fab", !f.hidden);
+    document.getElementById("cartFabN").textContent = n;
+    document.getElementById("cartFabSum").textContent = n ? rub(total(lines)) : "";
   }
   function addToCart(slug, d) {
     cart[slug] = (cart[slug] || 0) + (d || 1);
@@ -164,7 +177,6 @@
     var lines = cartLines();
     return (
       '<div class="page"><p class="eyebrow">Магазин в номер</p><h1 class="title">Закажите <em>в номер</em></h1>' +
-      (lines.length ? '<a class="btn btn-dark" href="#cart">Корзина · ' + rub(total(lines)) + "</a>" : "") +
       '<div class="items">' + D.services.map(itemCard).join("") + "</div></div>"
     );
   }
@@ -349,6 +361,7 @@
     window.scrollTo(0, 0);
     [].forEach.call(document.querySelectorAll(".tabs a"), function (a) { a.classList.toggle("on", a.getAttribute("data-tab") === tab); });
     if (page === "book") { fixBook(null); refreshBook(); }
+    updateFab();
     if (page === "tour") startTour(arg);
   }
   // Даты и гости всегда допустимые: выезд позже заезда, гостей не больше, чем мест в номере.
