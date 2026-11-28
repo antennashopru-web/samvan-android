@@ -23,7 +23,13 @@
 
   var app = document.getElementById("app");
   function t(s) { return s; }
-  function langSwitch() { return ""; }
+  // Язык: тексты переводит i18n.js, здесь только переключатель.
+  function langSwitch() {
+    var cur = window.SAMVAN_LANG || "ru";
+    return '<p class="muted small" style="margin-top:6px" translate="no">Язык · Language · Լեզու</p><div class="seg">' +
+      [["ru", "Русский"], ["en", "English"], ["hy", "Հայերեն"]].map(function (o) {
+        return '<button data-lang-set="' + o[0] + '"' + (cur === o[0] ? ' class="on"' : "") + ">" + o[1] + "</button>"; }).join("") + "</div>";
+  }
 
   // ---------- помощники ----------
   function esc(s) {
@@ -406,10 +412,11 @@
 
   function when(ms) {
     var d = new Date(ms);
-    return d.toLocaleDateString("ru-RU", { day: "numeric", month: "long" }) + ", " + d.toLocaleTimeString("ru-RU", { hour: "2-digit", minute: "2-digit" });
+    var loc = { en: "en-GB", hy: "hy-AM" }[window.SAMVAN_LANG] || "ru-RU";
+    return d.toLocaleDateString(loc, { day: "numeric", month: "long" }) + ", " + d.toLocaleTimeString(loc, { hour: "2-digit", minute: "2-digit" });
   }
   function profilePage() {
-    var initials = (profile.name || "Гость").trim().split(/\s+/).map(function (w) { return w[0]; }).join("").slice(0, 2).toUpperCase();
+    var initials = (profile.name || (window.SAMVAN_TR || t)("Гость")).trim().split(/\s+/).map(function (w) { return w[0]; }).join("").slice(0, 2).toUpperCase();
     return (
       '<div class="page"><p class="eyebrow">Профиль</p><h1 class="title">Мой <em>аккаунт</em></h1>' +
       '<div class="card pad dark profile-head"><span class="avatar">' + esc(initials) + '</span><div><p class="h2" style="margin:0;font-size:20px">' +
@@ -570,6 +577,8 @@
       }
       return;
     }
+    var ls = e.target.closest("[data-lang-set]");
+    if (ls && window.SAMVAN_SET_LANG) { window.SAMVAN_SET_LANG(ls.getAttribute("data-lang-set")); return; }
     var th = e.target.closest("[data-theme-set]");
     if (th) { theme = th.getAttribute("data-theme-set"); store("samvan-theme", theme); applyTheme(); render(); return; }
     var fv = e.target.closest("[data-fav]");
