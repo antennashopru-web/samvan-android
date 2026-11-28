@@ -29,6 +29,10 @@ import android.webkit.WebViewClient
 import android.widget.FrameLayout
 import android.widget.Toast
 import androidx.webkit.WebViewAssetLoader
+import androidx.core.content.FileProvider
+import com.google.zxing.integration.android.IntentIntegrator
+import org.json.JSONObject
+import java.io.File
 import java.net.URISyntaxException
 
 /**
@@ -92,6 +96,7 @@ class MainActivity : Activity() {
         val link = intent.data
         when {
             state != null -> web.restoreState(state)
+            link != null && roomOf(link) != null -> web.loadUrl(LOCAL + "#qr/" + roomOf(link))
             link != null && isInternal(link) -> web.loadUrl(link.toString())
             else -> start()
         }
@@ -186,6 +191,11 @@ class MainActivity : Activity() {
     // Activity без AndroidX: результат выбора файла приходит сюда.
     @Suppress("OVERRIDE_DEPRECATION")
     override fun onActivityResult(requestCode: Int, resultCode: Int, data: Intent?) {
+        IntentIntegrator.parseActivityResult(requestCode, resultCode, data)?.let { r ->
+            val text = r.contents ?: return
+            web.evaluateJavascript("window.SAMVAN_QR && window.SAMVAN_QR(" + JSONObject.quote(text) + ")", null)
+            return
+        }
         if (requestCode == PICK_FILE) {
             filePick?.onReceiveValue(WebChromeClient.FileChooserParams.parseResult(resultCode, data))
             filePick = null
@@ -249,6 +259,45 @@ class MainActivity : Activity() {
                     startActivity(Intent.createChooser(send, null))
                 } catch (e: ActivityNotFoundException) {
                 }
+            }
+        }
+
+        /** QR-код в номере: камера через ZXing, результат приходит в window.SAMVAN_QR(text). */
+        @JavascriptInterface
+        fun scan() {
+            if (!isSite(pageUrl) && !isLocal(pageUrl)) return
+            runOnUiThread {
+                IntentIntegrator(this@MainActivity)
+                    .setDesiredBarcodeFormats(IntentIntegrator.QR_CODE)
+                    .setPrompt("Наведите камеру на QR-код на табличке в номере")
+                    .setBeepEnabled(false)
+                    .setOrientationLocked(false)
+                    .initiateScan()
+            }
+        }
+
+        /** Поделиться картинкой (подарочный сертификат): data:image/png;base64,… и подпись. */
+        @JavascriptInterface
+        fun shareImage(dataUrl: String, text: String) {
+            if (!isSite(pageUrl) && !isLocal(pageUrl)) return
+            val b64 = dataUrl.substringAfter("base64,", "")
+            if (b64.isEmpty() || b64.length > 12_000_000) return
+            try {
+                val dir = File(cacheDir, "share").apply { mkdirs() }
+                val f = File(dir, "samvan.png")
+                f.writeBytes(android.util.Base64.decode(b64, android.util.Base64.DEFAULT))
+                val uri = FileProvider.getUriForFile(this@MainActivity, packageName + ".files", f)
+                val send = Intent(Intent.ACTION_SEND).setType("image/png")
+                    .putExtra(Intent.EXTRA_STREAM, uri)
+                    .putExtra(Intent.EXTRA_TEXT, text.take(2000))
+                    .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+                runOnUiThread {
+                    try {
+                        startActivity(Intent.createChooser(send, null).addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION))
+                    } catch (e: ActivityNotFoundException) {
+                    }
+                }
+            } catch (e: Exception) {
             }
         }
 
@@ -370,6 +419,13 @@ class MainActivity : Activity() {
 
         /** Домен целиком или его поддомен: «evilyookassa.ru» сюда не попадёт. */
         private fun inDomain(host: String, domain: String) = host == domain || host.endsWith(".$domain")
+
+        /** Ссылка с таблички в номере: https://samvan.online/r/12 → «12». */
+        fun roomOf(uri: Uri): String? {
+            if (uri.scheme != "https" || uri.host?.lowercase()?.removePrefix("www.") != "samvan.online") return null
+            val p = uri.pathSegments
+            return if (p.size == 2 && p[0] == "r" && p[1].matches(Regex("[0-9A-Za-zА-Яа-я-]{1,8}"))) p[1] else null
+        }
 
         fun isInternal(uri: Uri): Boolean {
             val host = uri.host?.lowercase() ?: return false
