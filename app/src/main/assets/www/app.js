@@ -210,8 +210,8 @@
       '<a class="card pad tile" href="#info"><span class="info-ico">i</span><b>' + t("Гостю") + '</b><span class="muted small">' + t("Заезд, Wi-Fi, парковка") + "</span></a>" +
       '<a class="card pad tile" href="#nearby"><span class="info-ico">' + ic("@nearby") + '</span><b>' + t("Что рядом") + '</b><span class="muted small">' + t("Озеро, музеи, кафе, такси") + "</span></a></div>" +
       '<a class="card room" href="#tour"><div class="ph" style="height:170px"><img src="hotels/samvan/real/preview.jpg" alt=""></div>' +
-      '<div class="body"><p class="eyebrow">3D-тур</p><p class="h2" style="margin:0;font-size:20px">Посмотрите номера в 3D</p>' +
-      '<p class="muted small">Настоящие фото 360°: осмотритесь, загляните в ванную</p></div></a>' +
+      '<div class="body"><p class="eyebrow">3D-тур</p><p class="h2" style="margin:0;font-size:20px">Загляните в SAMVAN в 3D</p>' +
+      '<p class="muted small">Настоящий холл и ресепшен в 360°, номера и ванные</p></div></a>' +
       '<a class="card banner" href="#shop" style="gap:6px"><img src="photos/banner-breakfast.jpg" alt=""><p class="eyebrow">Магазин в номер</p>' +
       '<p class="h2" style="margin:0">Завтрак, соки, шашлык и массаж</p><p class="muted small">Выберите, а мы привезём в номер</p></a>' +
       '<p class="h2">Номера</p>' + D.rooms.map(roomCard).join("") +
@@ -1098,7 +1098,7 @@
   function tourPage(start) {
     return (
       '<div class="page"><p class="eyebrow">3D-тур</p><h1 class="title">Номера <em>в 3D</em></h1>' +
-      '<p class="muted small">Настоящие фото 360°: потяните, чтобы осмотреться, нажимайте на точки и на дверь в ванную. Пока это примеры номеров других гостиниц, скоро здесь будут фото SAMVAN.</p>' +
+      '<p class="muted small">Потяните, чтобы осмотреться, нажимайте на точки и на дверь в ванную. «Холл и ресепшен» — настоящая панорама SAMVAN. Номера пока показаны на примерах других гостиниц, скоро здесь будут фото SAMVAN.</p>' +
       '<div class="htour compact" id="htour"><div class="tour">' +
       '<div class="tour-list" role="tablist" id="tourList"></div>' +
       '<div class="stage" id="stage"><div class="fallback" id="tourFallback" hidden>3D не запускается на этом телефоне.</div>' +
