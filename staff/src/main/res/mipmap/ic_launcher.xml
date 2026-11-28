@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Значок для Android 7 (без адаптивных значков) -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp" android:height="108dp" android:viewportWidth="108" android:viewportHeight="108">
+    <path android:fillColor="@color/icon_bg" android:pathData="M30,6H78A24,24 0 0,1 102,30V78A24,24 0 0,1 78,102H30A24,24 0 0,1 6,78V30A24,24 0 0,1 30,6Z" />
+    <group android:translateX="7.3" android:translateY="0" android:scaleX="0.667" android:scaleY="0.667">
+        <path android:fillColor="@color/icon_fg" android:pathData="M40.6,75.6C40.6,67.8 43.7,60.3 49.2,54.8C54.7,49.3 62.2,46.2 70,46.2C77.8,46.2 85.3,49.3 90.8,54.8C96.3,60.3 99.4,67.8 99.4,75.6H40.6Z" />
+        <path android:strokeColor="@color/icon_fg" android:strokeWidth="8.4" android:strokeLineCap="round" android:pathData="M28,93.8C35,88.2 42,88.2 49,93.8C56,99.4 63,99.4 70,93.8C77,88.2 84,88.2 91,93.8C98,99.4 105,99.4 112,93.8" />
+        <path android:strokeColor="@color/icon_fg" android:strokeWidth="8.4" android:strokeLineCap="round" android:pathData="M42,112C46.7,107.8 51.3,107.8 56,112C60.7,116.2 65.3,116.2 70,112C74.7,107.8 79.3,107.8 84,112C88.7,116.2 93.3,116.2 98,112" />
+    </group>
+</vector>

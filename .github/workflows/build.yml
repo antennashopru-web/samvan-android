@@ -67,7 +67,9 @@ jobs:
       - uses: actions/upload-artifact@v4
         with:
           name: samvan-apk
-          path: app/build/outputs/apk/release/*.apk
+          path: |
+            app/build/outputs/apk/release/*.apk
+            staff/build/outputs/apk/*/release/*.apk
           if-no-files-found: error
           retention-days: 7
 
@@ -85,7 +87,14 @@ jobs:
           MSG="$(git log -1 --pretty=%B)"
           NOTES="$(printf '%s\n' "$MSG" | sed -nE 's/^[[:space:]]*(Что|что) нового:[[:space:]]*//p' | head -n1)"
           [ -n "$NOTES" ] || NOTES="$(git log -1 --pretty=%s | sed -E 's/[[:space:]]*\(#[0-9]+\)[[:space:]]*$//')"
-          gh release create "v$VERSION_NAME" "samvan-$CODE.apk" samvan.apk \
+          # Приложения команды (staff/): samvan-admin-КОД.apk, samvan-owner-…, samvan-kitchen-…, samvan-courier-…
+          STAFF=""
+          for R in admin owner kitchen courier; do
+            cp "staff/build/outputs/apk/$R/release/staff-$R-release.apk" "samvan-$R-$CODE.apk"
+            cp "samvan-$R-$CODE.apk" "samvan-$R.apk"
+            STAFF="$STAFF samvan-$R-$CODE.apk samvan-$R.apk"
+          done
+          gh release create "v$VERSION_NAME" "samvan-$CODE.apk" samvan.apk $STAFF \
             --target "$GITHUB_SHA" --title "SAMVAN $VERSION_NAME" --notes "$NOTES" --latest
 
       # Запасная копия APK в ветке update (raw.githubusercontent.com): приложение качает её,
@@ -98,10 +107,10 @@ jobs:
         run: |
           CODE=$((100 + VERSION_CODE))
           D="$RUNNER_TEMP/update"
-          mkdir -p "$D" && cp "samvan-$CODE.apk" samvan.apk "$D/"
+          mkdir -p "$D" && cp "samvan-$CODE.apk" samvan.apk samvan-admin*.apk samvan-owner*.apk samvan-kitchen*.apk samvan-courier*.apk "$D/"
           cd "$D"
           git init -q -b update
-          git add "samvan-$CODE.apk" samvan.apk
+          git add *.apk
           git -c user.name="github-actions[bot]" -c user.email="41898282+github-actions[bot]@users.noreply.github.com" \
             commit -q -m "SAMVAN $VERSION_NAME (код $CODE)"
           git push -f "https://x-access-token:$TOKEN@github.com/$GITHUB_REPOSITORY.git" update
@@ -123,11 +132,18 @@ jobs:
           CODE=$((100 + VERSION_CODE))
           cp app/build/outputs/apk/debug/app-debug.apk samvan-test.apk
           cp samvan-test.apk "samvan-test-$CODE.apk"
+          # Приложения команды: samvan-admin-test.apk и samvan-admin-test-КОД.apk (по нему обновляются сами), и т. д.
+          STAFF=""
+          for R in admin owner kitchen courier; do
+            cp "staff/build/outputs/apk/$R/debug/staff-$R-debug.apk" "samvan-$R-test.apk"
+            cp "samvan-$R-test.apk" "samvan-$R-test-$CODE.apk"
+            STAFF="$STAFF samvan-$R-test.apk samvan-$R-test-$CODE.apk"
+          done
           MSG="$(git log -1 --pretty=%B)"
           NOTES="$(printf '%s\n' "$MSG" | sed -nE 's/^[[:space:]]*(Что|что) нового:[[:space:]]*//p' | head -n1)"
           [ -n "$NOTES" ] || NOTES="$(git log -1 --pretty=%s | sed -E 's/[[:space:]]*\(#[0-9]+\)[[:space:]]*$//')"
           gh release delete test --yes --cleanup-tag 2>/dev/null || true
-          gh release create test samvan-test.apk "samvan-test-$CODE.apk" --target "$GITHUB_SHA" --prerelease --latest=false \
+          gh release create test samvan-test.apk "samvan-test-$CODE.apk" $STAFF --target "$GITHUB_SHA" --prerelease --latest=false \
             --title "SAMVAN $VERSION_NAME — тестовая сборка" \
             --notes "Что нового: $NOTES
 
