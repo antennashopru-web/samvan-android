@@ -1,0 +1,23 @@
+name: Иконки kie.ai
+on:
+  workflow_dispatch:
+    inputs:
+      names:
+        description: "Какие иконки (через запятую) или all"
+        default: all
+jobs:
+  icons:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Генерация
+        env:
+          KIE_API_KEY: ${{ secrets.KIE_API_KEY }}
+        run: |
+          if [ -z "$KIE_API_KEY" ]; then echo "Нет секрета KIE_API_KEY"; exit 1; fi
+          python3 tools/icons/gen.py "${{ github.event.inputs.names }}"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: samvan-icons
+          path: out/
+          if-no-files-found: warn

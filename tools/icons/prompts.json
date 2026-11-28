@@ -1,0 +1,27 @@
+{
+  "style": "Single app icon, soft 3D clay render, rounded friendly shapes, main color warm orange #FF5A1F with white and charcoal #111111 details, plain light warm grey background #ECECE8, soft studio light, gentle shadow, centered, no text, no letters, minimal, premium, consistent icon set style",
+  "icons": {
+    "app-1": "App launcher icon for a lakeside hotel: white half sun rising over two wavy lake lines on a rounded orange square",
+    "app-2": "App launcher icon for a lakeside hotel: hotel key with a round tag shaped like a sun over water, on a rounded orange square",
+    "app-3": "App launcher icon for a lakeside hotel: small cozy house roof with a sun above calm lake waves, on a rounded orange square",
+    "rooms": "a cozy double bed with white pillows",
+    "shop": "a shopping bag with a room service cloche peeking out",
+    "tour": "a 360 degree panorama sphere with a small house inside",
+    "service": "a reception desk bell",
+    "cleaning": "a broom and a sparkle",
+    "towels": "a stack of folded fresh towels",
+    "dnd": "a door hanger with a crescent moon",
+    "repair": "a wrench and a screwdriver crossed",
+    "alarm": "a round alarm clock",
+    "party": "a party popper with confetti",
+    "cake": "a small birthday cake with one candle",
+    "flowers": "a bouquet of flowers",
+    "gift": "a gift box with a ribbon bow",
+    "leisure": "a wooden rowing boat on a little wave",
+    "weather": "a sun partly behind a cloud",
+    "faq": "a speech bubble with a question mark shape made of dots",
+    "nearby": "a map pin over a folded map",
+    "contacts": "a phone handset",
+    "profile": "a friendly person silhouette badge"
+  }
+}
