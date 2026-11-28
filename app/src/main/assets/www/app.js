@@ -648,7 +648,7 @@
     ["Плещеево озеро", "Национальный парк: большое озеро рядом с центром города", "🌊", "национальный парк Плещеево озеро", "photos/lake.jpg"],
     ["Музей-усадьба «Ботик Петра I»", "Здесь Пётр I строил свою первую «потешную флотилию»", "⛵", "музей-усадьба Ботик Петра I"],
     ["Синий камень", "Древний валун-святыня на берегу Плещеева озера", "🪨", "Синий камень, Переславский район"],
-    ["Горицкий монастырь", "Музей-заповедник на холме с видом на город и озеро", "⛪", "Горицкий Успенский монастырь, Переславль-Залесский"],
+    ["Горицкий монастырь", "Музей-заповедник на холме с видом на город и озеро", "⛪", "Горицкий Успенский монастырь, Переславль-Залесский", null, "audio/goritsky-ru-demo.mp3"],
     ["Спасо-Преображенский собор", "Белокаменный собор XII века на Красной площади", "🏛", "Спасо-Преображенский собор, Переславль-Залесский"],
     ["Никитский монастырь", "Один из старейших монастырей России", "⛪", "Никитский монастырь, Переславль-Залесский"],
     ["Троицкий Данилов монастырь", "Монастырь XVI века в центре города", "⛪", "Троицкий Данилов монастырь, Переславль-Залесский"],
@@ -667,7 +667,10 @@
       NEARBY.map(function (p, i) {
         return '<div class="card near' + (p[4] ? " near-ph" : "") + '">' + (p[4] ? '<img src="' + p[4] + '" alt="" loading="lazy">' : "") +
           '<div class="near-body"><span class="near-ico">' + p[2] + '</span><span class="near-txt"><b>' + esc(p[0]) + '</b><span class="muted small">' + esc(p[1]) + "</span></span>" +
-          '<a class="btn btn-sm" href="' + mapsRoute(p[3]) + '">' + t("Маршрут") + "</a></div></div>";
+          '<a class="btn btn-sm" href="' + mapsRoute(p[3]) + '">' + t("Маршрут") + "</a></div>" +
+          (p[5] ? '<div class="near-audio"><button class="btn btn-sm btn-outline" data-audio="' + p[5] + '">▶ ' + t("Слушать") + '</button>' +
+            '<span class="muted small">' + t("Аудиогид, демо: начало рассказа, 12 секунд, по-русски. Полная версия скоро.") + "</span></div>" : "") +
+          "</div>";
       }).join("") +
       '<p class="h2">' + t("На каждый день") + '</p><div class="grid2">' +
       DAILY.map(function (d) { return '<a class="card pad daily" href="' + mapsNear(d[2]) + '"><span class="near-ico">' + d[1] + "</span><b>" + t(d[0]) + "</b></a>"; }).join("") +
@@ -1197,6 +1200,24 @@
     if (s && lines.length) s.innerHTML = sendBlock(orderText(lines));
   }
 
+  // Аудиогид: запись лежит внутри приложения, интернет не нужен. Повторное нажатие — пауза.
+  var guide = null, guideBtn = null;
+  function guideLabel(b, playing) { b.textContent = (playing ? "❚❚ " : "▶ ") + (window.SAMVAN_TR || t)(playing ? "Пауза" : "Слушать"); }
+  document.addEventListener("click", function (e) {
+    var b = e.target.closest("[data-audio]");
+    if (!b) return;
+    e.preventDefault();
+    var src = b.getAttribute("data-audio");
+    if (guide && guideBtn === b && !guide.paused) { guide.pause(); guideLabel(b, false); return; }
+    if (!guide || guide.getAttribute("data-src") !== src) {
+      if (guide) { guide.pause(); if (guideBtn) guideLabel(guideBtn, false); }
+      guide = new Audio(src); guide.setAttribute("data-src", src);
+      guide.onended = function () { if (guideBtn) guideLabel(guideBtn, false); };
+    }
+    guideBtn = b;
+    guide.play().then(function () { guideLabel(b, true); }).catch(function () { toast("Не удалось включить звук"); });
+  });
+  window.addEventListener("hashchange", function () { if (guide) { guide.pause(); guide = null; guideBtn = null; } });
   document.addEventListener("click", function (e) {
     var t = e.target.closest("[data-add],[data-dec],[data-copy]");
     if (!t) return;
