@@ -1,0 +1,125 @@
+{
+ "icon_style": "Single app icon, soft 3D clay render, rounded friendly shapes, main color warm orange #FF5A1F with white and charcoal #111111 details, isolated object on plain light warm grey background #ECECE8, no tile, no plate, no badge behind the object, soft studio light, gentle shadow, centered, no text, no letters, minimal, premium, consistent icon set style",
+ "jobs": {
+  "profile": [
+   "icon",
+   "1:1",
+   "a simple friendly person avatar: round head and shoulders bust, minimal, no face details"
+  ],
+  "banya": [
+   "icon",
+   "1:1",
+   "a small wooden russian sauna bathhouse with steam clouds"
+  ],
+  "grill": [
+   "icon",
+   "1:1",
+   "a small round kettle barbecue grill on legs with two skewers and a little flame, standalone object"
+  ],
+  "gazebo": [
+   "icon",
+   "1:1",
+   "a small cozy garden gazebo pavilion with a roof"
+  ],
+  "bike": [
+   "icon",
+   "1:1",
+   "a cute city bicycle"
+  ],
+  "guide": [
+   "icon",
+   "1:1",
+   "a folded paper tourist map with a small white church with an onion dome standing on it, standalone object"
+  ],
+  "late-checkout": [
+   "photo",
+   "4:3",
+   "Photorealistic cozy hotel room in the late morning, unmade white bed with a breakfast tray and a cup of coffee, sunlight through curtains, wall clock showing about 2 pm, warm calm atmosphere, small orange accents, editorial interior photography, no text"
+  ],
+  "room-decor": [
+   "photo",
+   "4:3",
+   "Photorealistic romantic hotel room decoration: bed with rose petals in a heart shape, orange and white balloons, candles, a bouquet of flowers, warm evening light, editorial photography, no text"
+  ],
+  "transfer": [
+   "photo",
+   "4:3",
+   "Photorealistic modern clean black business sedan, generic design without logos, with open rear door, driver in a dark suit holding the door, suitcase near the car, smooth asphalt by green trees, soft morning light, premium hotel transfer service, editorial photography, no signs, no text anywhere, blank license plate"
+  ],
+  "welcome-1": [
+   "photo",
+   "9:16",
+   "Photorealistic vertical photo of a calm large lake at sunrise in central Russia (Pleshcheyevo lake, Pereslavl-Zalessky), soft orange sun over the water, light mist, reeds in the foreground, lots of clean sky at the top for a title, warm orange and soft grey tones, peaceful premium hotel app welcome screen background, no text"
+  ],
+  "welcome-2": [
+   "photo",
+   "9:16",
+   "Photorealistic vertical photo through a big window of a cozy hotel room onto a lake at golden hour, white bed linen, a cup of tea on the windowsill, warm orange light, calm, premium hotel app welcome screen background, empty space at the top for a title, no text"
+  ],
+  "welcome-3": [
+   "illustration",
+   "9:16",
+   "Vertical soft 3D clay illustration: a half sun rising over gentle wavy lake, small cozy hotel house on the shore with a warm lit window, pine trees, palette warm orange #FF5A1F, white, charcoal and light warm grey #ECECE8, minimal, premium, lots of empty space at the top for a title, no text"
+  ],
+  "banner-romance": [
+   "photo",
+   "16:9",
+   "Photorealistic wide banner photo: romantic evening in a cozy hotel room with a view of a calm lake and forest at dusk through the window, small table with two champagne glasses, cheese plate, candles and a bouquet, warm orange light, shallow depth of field, empty calm area on the left side for text, no city, no landmarks, no text"
+  ],
+  "banner-banya": [
+   "photo",
+   "16:9",
+   "Photorealistic wide banner photo: wooden russian banya sauna house by a lake in the evening, smoke from a barbecue grill with skewers on the terrace, warm lights, empty calm sky area on the left side for text, no text"
+  ],
+  "banner-breakfast": [
+   "photo",
+   "16:9",
+   "Photorealistic wide banner photo: breakfast in bed in a bright hotel room, tray with syrniki pancakes, berries, orange juice and coffee on white linen, morning sun, empty calm area on the left side for text, no text"
+  ],
+  "tour": [
+   "icon",
+   "1:1",
+   "a 360 degree panorama glass sphere with a tiny house inside"
+  ],
+  "cleaning": [
+   "icon",
+   "1:1",
+   "a broom and a sparkle"
+  ],
+  "towels": [
+   "icon",
+   "1:1",
+   "a stack of folded fresh towels"
+  ],
+  "party": [
+   "icon",
+   "1:1",
+   "a party popper with confetti"
+  ],
+  "cake": [
+   "icon",
+   "1:1",
+   "a small birthday cake with one candle"
+  ],
+  "flowers": [
+   "icon",
+   "1:1",
+   "a bouquet of flowers"
+  ],
+  "gift": [
+   "icon",
+   "1:1",
+   "a gift box with a ribbon bow"
+  ],
+  "leisure": [
+   "icon",
+   "1:1",
+   "a small wooden rowing boat with oars on a little wave"
+  ],
+  "contacts": [
+   "icon",
+   "1:1",
+   "a classic phone handset, standalone object"
+  ]
+ }
+}
