@@ -292,6 +292,8 @@ html[data-theme="dark"] .range { background: #262624; }
 .near-txt { flex: 1; display: grid; gap: 2px; min-width: 0; }
 .near-txt b { font-size: 15.5px; }
 .btn-sm { padding: 11px 16px; font-size: 14px; flex: none; }
+.near-audio { display: flex; align-items: center; gap: 12px; padding: 0 16px 14px; }
+.near-audio .muted { flex: 1; }
 .daily, .tile { display: grid; gap: 8px; align-content: start; }
 .tile b { font-size: 16px; }
 
