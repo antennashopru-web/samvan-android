@@ -193,7 +193,7 @@
     return (
       '<div class="page">' +
       '<div class="logo">' + LOGO + "SAMVAN</div>" +
-      '<div class="hero"><img src="photos/hero.jpg" alt="">' +
+      '<div class="hero">' + (matchMedia("(prefers-reduced-motion: reduce)").matches ? '<img src="photos/hero.jpg" alt="">' : '<video src="photos/welcome.mp4" poster="photos/welcome.jpg" autoplay muted loop playsinline preload="auto"></video>') +
       '<div class="hero-text"><p class="eyebrow">Гостиница в Переславле-Залесском</p>' +
       '<h1 class="title">Вечер, который <em>хочется повторить</em></h1>' +
       '<a class="btn" href="#book">Забронировать номер</a></div></div>' +
@@ -698,8 +698,8 @@
   }
 
   // Приветствие при первом запуске: три коротких экрана и выбор языка.
-  function welcome() {
-    if (load("samvan-welcome", 0)) return;
+  function welcome(force) {
+    if (!force && load("samvan-welcome", 0)) return;
     var slides = [
       ["photos/welcome.jpg", "Добро пожаловать в SAMVAN", "Гостиница у Плещеева озера в Переславле-Залесском. Приложение работает даже без интернета.", "photos/welcome.mp4"],
       ["photos/standard.jpg", "Бронь в пару касаний", "Выберите номер, отметьте даты в календаре и отправьте заявку на ресепшен."],
@@ -1067,6 +1067,7 @@
         return '<button data-theme-set="' + o[0] + '"' + (theme === o[0] ? ' class="on"' : "") + ">" + o[1] + "</button>"; }).join("") + "</div>" +
       langSwitch() + "</div>" +
       (profile.remind && profile.remind > Date.now() ? '<div class="card pad info-tile"><span class="info-ico">' + ic("@alarm") + '</span><span><b>' + t("Напоминание о заезде") + '</b><span class="muted small">' + when(profile.remind) + "</span></span></div>" : "") +
+      '<button class="card pad info-tile share-tile" data-welcome><span class="info-ico">▶</span><span><b>' + t("Показать приветствие") + '</b><span class="muted small">' + t("Видео-заставка и первые экраны приложения") + "</span></span></button>" +
       '<button class="card pad info-tile share-tile" data-share="app"><span class="info-ico">↗</span><span><b>' + t("Поделиться приложением") + '</b><span class="muted small">' + t("Отправьте ссылку друзьям одной кнопкой") + "</span></span></button>" +
       (canUpdate() ? '<button class="card pad info-tile share-tile" data-update><span class="info-ico">⟳</span><span><b>' + t("Проверить обновления") + '</b><span class="muted small">' + t("Версия") + " " + esc(appVersion()) + " · " + t("новые версии приходят сами") + "</span></span></button>" : "") +
       '<p class="h2">' + t("История") + "</p>" +
@@ -1256,6 +1257,7 @@
     if (ex) { extra.id = ex.getAttribute("data-extra"); [].forEach.call(document.querySelectorAll("[data-extra]"), function (b) { b.classList.toggle("on", b === ex); }); refreshReq(); return; }
     var sh = e.target.closest("[data-share]");
     if (sh) { e.preventDefault(); doShare(sh.getAttribute("data-share")); return; }
+    if (e.target.closest("[data-welcome]")) { e.preventDefault(); welcome(true); return; }
     var ct = e.target.closest("[data-cat]");
     if (ct) { shopCat = ct.getAttribute("data-cat"); refreshShop(); return; }
     var wn = e.target.closest("[data-when]");
