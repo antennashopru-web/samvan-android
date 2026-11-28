@@ -201,7 +201,9 @@
       '<div class="card stat"><b>' + HOTEL.rooms + '</b><span class="muted small">номеров</span></div>' +
       '<div class="card stat"><b>24/7</b><span class="muted small">ресепшен</span></div>' +
       "</div>" +
+      qrBanner() +
       promoBlock() +
+      servicesGrid() +
       '<div class="grid2">' +
       '<a class="card pad tile" href="#info"><span class="info-ico">i</span><b>' + t("Гостю") + '</b><span class="muted small">' + t("Заезд, Wi-Fi, парковка") + "</span></a>" +
       '<a class="card pad tile" href="#nearby"><span class="info-ico">📍</span><b>' + t("Что рядом") + '</b><span class="muted small">' + t("Озеро, музеи, кафе, такси") + "</span></a></div>" +
@@ -623,6 +625,7 @@
       '<a class="btn btn-outline" href="sms:' + HOTEL.tel + '">' + t("Написать SMS") + "</a></div>" +
       '<a class="card pad info-tile" href="#info"><span class="info-ico">i</span><span><b>' + t("Информация для гостя") + '</b><span class="muted small">' + t("Заезд, Wi-Fi, парковка, как добраться") + "</span></span></a>" +
       '<a class="card pad info-tile" href="#nearby"><span class="info-ico">📍</span><span><b>' + t("Что рядом") + '</b><span class="muted small">' + t("Озеро, музеи, кафе, такси — с маршрутом") + "</span></span></a>" +
+      '<a class="card pad info-tile" href="#faq"><span class="info-ico">?</span><span><b>' + t("Частые вопросы") + '</b><span class="muted small">' + t("Заезд, оплата, питомцы, завтрак") + "</span></span></a>" +
       '<a class="card pad info-tile" href="' + HOTEL.reviews + '"><span class="info-ico">★</span><span><b>' + t("Оценить нас") + '</b><span class="muted small">' + t("Отзыв на Яндекс Картах") + "</span></span></a>" +
       '<div class="card pad" style="display:grid;gap:10px"><p class="muted small">Адрес</p><p style="font-weight:600">' + esc(HOTEL.address) + "</p>" +
       '<a class="btn btn-dark" href="' + HOTEL.map + '">Открыть на карте</a></div>' +
@@ -729,6 +732,314 @@
     });
   }
 
+  // ================= Третий круг: сервисы без сервера =================
+  var TR = function (s) { return (window.SAMVAN_TR || t)(s); };
+  function val(id) { var el = document.getElementById(id); return el ? el.value.trim() : ""; }
+  function roomField() {
+    return '<label class="field">' + t("Номер комнаты") + '<input data-p="room" id="roomNo" inputmode="numeric" placeholder="' + t("например, 12") + '" value="' + esc(profile.room || "") + '"></label>';
+  }
+  function roomLine() { return profile.room ? "\nНомер: " + profile.room : ""; }
+  function setRoom(no) {
+    profile.room = String(no).slice(0, 8);
+    store("samvan-profile", profile);
+    toast(TR("Номер комнаты сохранён:") + " " + profile.room);
+  }
+  // QR-код с таблички: https://samvan.online/r/12 (приложение сканирует камерой).
+  window.SAMVAN_QR = function (text) {
+    var m = String(text || "").match(/samvan\.online\/r\/([0-9A-Za-zА-Яа-я-]{1,8})/i);
+    if (!m) { toast(TR("Это не QR-код SAMVAN")); return; }
+    setRoom(m[1]);
+    if (location.hash === "#service") render(); else location.hash = "#service";
+  };
+  function canScan() { return !!(window.SamvanApp && window.SamvanApp.scan); }
+  function qrBanner() {
+    return '<div class="card pad qr-card"><span class="qr-ico"><svg viewBox="0 0 24 24"><path d="M4 4h6v6H4zM14 4h6v6h-6zM4 14h6v6H4z"/><path d="M14 14h2v2h-2zM18 14h2v2h-2zM14 18h2v2h-2zM18 18h2v2h-2z"/></svg></span>' +
+      '<span class="qr-txt"><b>' + (profile.room ? t("Вы в номере") + ' <span translate="no">' + esc(profile.room) + "</span>" : t("Вы уже в номере?")) + '</b><span class="muted small">' +
+      t("Отсканируйте QR-код на табличке, и номер комнаты сам подставится в заказы и заявки.") + "</span></span>" +
+      (canScan() ? '<button class="btn btn-sm" data-scan>' + t("Сканировать") + "</button>" : "") + "</div>";
+  }
+  function servicesGrid() {
+    var tiles = [
+      ["#service", "🛎", "Сервис в номер", "Уборка, полотенца, будильник"],
+      ["#party", "🎉", "Праздник", "День рождения, годовщина, предложение"],
+      ["#gift", "🎁", "Сертификат", "Подарок с картинкой"],
+      ["#extras", "🌿", "Досуг", "Баня, мангал, прокат, экскурсии"],
+      ["#weather", "⛅", "Погода и афиша", "На дни вашего отдыха"],
+      ["#faq", "❓", "Вопросы", "Короткие ответы"],
+    ];
+    return '<p class="h2">' + t("Сервисы") + '</p><div class="grid2">' + tiles.map(function (x) {
+      return '<a class="card pad tile" href="' + x[0] + '"><span class="info-ico">' + x[1] + "</span><b>" + t(x[2]) + '</b><span class="muted small">' + t(x[3]) + "</span></a>";
+    }).join("") + "</div>";
+  }
+
+  // ---------- заявки на сервис ----------
+  var SVC = [
+    ["clean", "🧹", "Уборка номера"], ["towels", "🧺", "Свежие полотенца"], ["dnd", "🌙", "Не беспокоить"],
+    ["repair", "🔧", "Сообщить о поломке"], ["alarm", "⏰", "Звонок-будильник"],
+  ];
+  var svc = { sel: {}, alarm: "07:00" };
+  function servicePage() {
+    return '<div class="page"><a class="back" href="#home">← Главная</a><p class="eyebrow">' + t("Сервис") + '</p><h1 class="title">' + t("Что <em>сделать</em>?") + "</h1>" +
+      qrBanner() +
+      '<div class="svc">' + SVC.map(function (x) {
+        return '<button class="card svc-tile' + (svc.sel[x[0]] ? " on" : "") + '" data-svc="' + x[0] + '"><span class="svc-ico">' + x[1] + "</span><b>" + t(x[2]) + '</b><span class="svc-check">✓</span></button>';
+      }).join("") + "</div>" +
+      '<div class="card pad" style="display:grid;gap:12px">' + roomField() +
+      '<label class="field" id="alarmBox"' + (svc.sel.alarm ? "" : " hidden") + ">" + t("Разбудить в") + '<input type="time" id="alarmAt" value="' + svc.alarm + '"></label>' +
+      '<label class="field" id="repairBox"' + (svc.sel.repair ? "" : " hidden") + ">" + t("Что сломалось") + '<input id="repairWhat" placeholder="' + t("например, не работает кондиционер") + '"></label>' +
+      '<label class="field">' + t("Комментарий") + '<textarea id="svcNote"></textarea></label>' +
+      '<p class="muted small">' + t("Ресепшен подтвердит заявку. Срочно — звоните:") + ' <a href="tel:' + HOTEL.tel + '" style="color:var(--accent);font-weight:600">' + esc(HOTEL.phone) + "</a></p></div>" +
+      '<div id="send">' + reqSend() + "</div></div>";
+  }
+  function serviceText() {
+    var keys = SVC.filter(function (x) { return svc.sel[x[0]]; });
+    if (!keys.length) return "";
+    var s = "Заявка на сервис (приложение SAMVAN)" + roomLine();
+    keys.forEach(function (x) {
+      s += "\n• " + x[2];
+      if (x[0] === "alarm") s += ": " + (val("alarmAt") || svc.alarm);
+      if (x[0] === "repair" && val("repairWhat")) s += ": " + val("repairWhat");
+    });
+    if (val("svcNote")) s += "\nКомментарий: " + val("svcNote");
+    return s + guestLines();
+  }
+
+  // ---------- конструктор праздника ----------
+  var OCC = ["День рождения", "Годовщина", "Предложение руки и сердца", "Другой повод"];
+  var PARTY_SHOP = ["room-decor", "cheese-champagne", "fondant"];
+  var PARTY_ASK = [["cake", "🎂", "Торт"], ["flowers", "💐", "Цветы"]];
+  var party = { occ: 0, sel: {} };
+  function partyPage() {
+    var today = isoDate(new Date());
+    return '<div class="page"><a class="back" href="#home">← Главная</a><p class="eyebrow">' + t("Праздник") + '</p><h1 class="title">' + t("Устроим <em>сюрприз</em>") + "</h1>" +
+      '<div class="chips chips-scroll">' + OCC.map(function (o, i) { return '<button class="chip' + (party.occ === i ? " chip-on" : "") + '" data-occ="' + i + '">' + t(o) + "</button>"; }).join("") + "</div>" +
+      '<p class="h2">' + t("Что подготовить") + '</p><div class="party">' +
+      PARTY_SHOP.map(item).filter(Boolean).map(function (s) {
+        return '<button class="card party-opt' + (party.sel[s.slug] ? " on" : "") + '" data-party="' + s.slug + '"><img src="' + s.photo + '" alt="" loading="lazy"><span class="party-body"><b>' + esc(s.name) + "</b><span>" + rub(s.price) + '</span></span><span class="svc-check">✓</span></button>';
+      }).join("") +
+      PARTY_ASK.map(function (x) {
+        return '<button class="card party-opt party-ask' + (party.sel[x[0]] ? " on" : "") + '" data-party="' + x[0] + '"><span class="party-emo">' + x[1] + '</span><span class="party-body"><b>' + t(x[2]) + '</b><span class="muted small">' + t("цену уточнит ресепшен") + '</span></span><span class="svc-check">✓</span></button>';
+      }).join("") + "</div>" +
+      '<div class="card pad" style="display:grid;gap:12px">' +
+      '<div class="grid2"><label class="field">' + t("Дата") + '<input type="date" id="partyDate" min="' + today + '" value="' + today + '"></label>' +
+      '<label class="field">' + t("К какому времени") + '<input type="time" id="partyTime" value="19:00"></label></div>' +
+      roomField() +
+      '<label class="field">' + t("Пожелания") + '<textarea id="partyNote" placeholder="' + t("цвет шаров, надпись на торте, любимые цветы…") + '"></textarea></label>' +
+      '<p class="muted small" id="partySum"></p></div>' +
+      '<div id="send">' + reqSend() + "</div></div>";
+  }
+  function partyText() {
+    var chosen = PARTY_SHOP.filter(function (s) { return party.sel[s] && item(s); }).map(item);
+    var ask = PARTY_ASK.filter(function (x) { return party.sel[x[0]]; });
+    var sum = chosen.reduce(function (a, s) { return a + s.price; }, 0);
+    var ps = document.getElementById("partySum");
+    if (ps) ps.textContent = (chosen.length ? TR("По ценам магазина:") + " " + rub(sum) + ". " : "") + (ask.length ? TR("Торт и цветы: цену уточнит ресепшен.") : "");
+    if (!chosen.length && !ask.length) return "";
+    var d = val("partyDate"), dd = d ? new Date(d + "T00:00:00").toLocaleDateString("ru-RU", { day: "numeric", month: "long" }) : "";
+    var s = "Праздник в номере (приложение SAMVAN)\nПовод: " + OCC[party.occ] + (dd ? "\nДата: " + dd + (val("partyTime") ? ", к " + val("partyTime") : "") : "") + roomLine();
+    chosen.forEach(function (x) { s += "\n• " + x.name + " — " + rub(x.price); });
+    ask.forEach(function (x) { s += "\n• " + x[2] + " (цену уточнить)"; });
+    if (chosen.length) s += "\nПо ценам магазина: " + rub(sum);
+    if (val("partyNote")) s += "\nПожелания: " + val("partyNote");
+    return s + guestLines();
+  }
+
+  // ---------- подарочный сертификат ----------
+  var gift = { amount: 5000 };
+  function giftPage() {
+    return '<div class="page"><a class="back" href="#home">← Главная</a><p class="eyebrow">' + t("Подарок") + '</p><h1 class="title">' + t("Подарочный <em>сертификат</em>") + "</h1>" +
+      '<div class="gift-prev"><img id="giftImg" alt=""></div>' +
+      '<div class="card pad" style="display:grid;gap:12px">' +
+      '<div class="field">' + t("Сумма") + '<div class="seg" id="giftSeg">' + [3000, 5000, 10000].map(function (a) {
+        return '<button data-amount="' + a + '"' + (gift.amount === a ? ' class="on"' : "") + ">" + rub(a) + "</button>"; }).join("") + "</div>" +
+      '<input id="giftOther" type="number" min="500" step="500" inputmode="numeric" placeholder="' + t("или своя сумма, ₽") + '"></div>' +
+      '<div class="grid2"><label class="field">' + t("Кому") + '<input id="giftTo" maxlength="28"></label>' +
+      '<label class="field">' + t("От кого") + '<input id="giftFrom" maxlength="28" value="' + esc(profile.name || "") + '"></label></div>' +
+      '<label class="field">' + t("Пожелание") + '<input id="giftMsg" maxlength="60" placeholder="' + t("С днём рождения!") + '"></label>' +
+      '<button class="btn btn-dark" data-gift-share><span aria-hidden="true">↗</span>' + t("Поделиться картинкой") + "</button>" +
+      '<p class="muted small">' + t("Сертификат начинает действовать после оплаты на ресепшене. Отправьте заявку: администратор подтвердит и расскажет, как оплатить.") + "</p></div>" +
+      '<div id="send">' + reqSend() + "</div></div>";
+  }
+  function giftAmount() { var o = Math.round(+val("giftOther")); return o >= 500 ? o : gift.amount; }
+  function drawGift() {
+    var img = document.getElementById("giftImg");
+    if (!img) return;
+    var c = document.createElement("canvas"), W = 1200, H = 750;
+    c.width = W; c.height = H;
+    var g = c.getContext("2d"), F = '"Golos Text", Roboto, "Noto Sans Armenian", system-ui, sans-serif';
+    function rr(x, y, w, h, r) { g.beginPath(); g.moveTo(x + r, y); g.arcTo(x + w, y, x + w, y + h, r); g.arcTo(x + w, y + h, x, y + h, r); g.arcTo(x, y + h, x, y, r); g.arcTo(x, y, x + w, y, r); g.closePath(); }
+    g.fillStyle = "#111111"; rr(0, 0, W, H, 56); g.fill();
+    var gr = g.createRadialGradient(W - 120, 80, 20, W - 120, 80, 620);
+    gr.addColorStop(0, "rgba(255,90,31,.55)"); gr.addColorStop(1, "rgba(255,90,31,0)");
+    g.fillStyle = gr; rr(0, 0, W, H, 56); g.fill();
+    // логотип: солнце над озером
+    g.fillStyle = "#FF5A1F"; rr(70, 64, 84, 84, 22); g.fill();
+    g.fillStyle = "#fff"; g.beginPath(); g.arc(112, 110, 18, Math.PI, 0); g.fill();
+    g.strokeStyle = "#fff"; g.lineWidth = 5; g.lineCap = "round";
+    [[118, 0], [131, 6]].forEach(function (w) { g.beginPath(); for (var x = 0; x <= 52; x += 2) { var px = 86 + x + w[1], py = w[0] + Math.sin(x / 6.5) * 3; if (x) g.lineTo(px, py); else g.moveTo(px, py); } g.stroke(); });
+    g.fillStyle = "#f6f6f3"; g.font = "700 40px " + F; g.fillText("SAMVAN", 176, 122);
+    g.fillStyle = "#FF8A5B"; g.font = "600 32px " + F; g.fillText(TR("ПОДАРОЧНЫЙ СЕРТИФИКАТ"), 70, 250);
+    g.fillStyle = "#ffffff"; g.font = "700 140px " + F; g.fillText(rub(giftAmount()), 64, 400);
+    g.font = "500 46px " + F; g.fillStyle = "rgba(255,255,255,.88)";
+    var y = 490;
+    if (val("giftTo")) { g.fillText(TR("Для") + ": " + val("giftTo"), 70, y); y += 62; }
+    if (val("giftFrom")) { g.fillText(TR("От") + ": " + val("giftFrom"), 70, y); y += 62; }
+    if (val("giftMsg")) { g.font = "italic 500 42px " + F; g.fillStyle = "#FF8A5B"; g.fillText("«" + val("giftMsg") + "»", 70, y); }
+    g.fillStyle = "rgba(255,255,255,.62)"; g.font = "400 28px " + F;
+    g.fillText(TR("Гостиница SAMVAN · Переславль-Залесский") + " · " + HOTEL.phone, 70, H - 78);
+    g.font = "400 24px " + F; g.fillStyle = "rgba(255,255,255,.45)";
+    g.fillText(TR("Действует после оплаты на ресепшене"), 70, H - 38);
+    img.src = c.toDataURL("image/png");
+  }
+  function giftText() {
+    var s = "Заявка на подарочный сертификат (приложение SAMVAN)\nСумма: " + rub(giftAmount());
+    if (val("giftTo")) s += "\nКому: " + val("giftTo");
+    if (val("giftFrom")) s += "\nОт кого: " + val("giftFrom");
+    if (val("giftMsg")) s += "\nПожелание: " + val("giftMsg");
+    return s + guestLines();
+  }
+  function shareGift() {
+    var img = document.getElementById("giftImg");
+    if (!img || !img.src) return;
+    var text = TR("Подарочный сертификат гостиницы SAMVAN") + " — " + rub(giftAmount());
+    try { if (window.SamvanApp && window.SamvanApp.shareImage) { window.SamvanApp.shareImage(img.src, text); return; } } catch (e) {}
+    fetch(img.src).then(function (r) { return r.blob(); }).then(function (b) {
+      var f = new File([b], "samvan-certificate.png", { type: "image/png" });
+      if (navigator.canShare && navigator.canShare({ files: [f] })) return navigator.share({ files: [f], text: text });
+      var a = document.createElement("a"); a.href = img.src; a.download = "samvan-certificate.png"; document.body.appendChild(a); a.click(); a.remove();
+    }).catch(function () {});
+  }
+
+  // ---------- досуг: баня, мангал, прокат, экскурсии ----------
+  // Есть ли это в гостинице, пока не известно: всё — заявка «уточнить на ресепшене», без цен.
+  // Чтобы убрать раздел, поставьте on: false.
+  var EXTRAS = [
+    { id: "banya", on: true, group: 0, ico: "🧖", name: "Баня" },
+    { id: "grill", on: true, group: 0, ico: "🔥", name: "Мангал" },
+    { id: "gazebo", on: true, group: 0, ico: "⛱", name: "Беседка" },
+    { id: "boat", on: true, group: 1, ico: "🚣", name: "Прокат лодки" },
+    { id: "bike", on: true, group: 1, ico: "🚲", name: "Прокат велосипеда" },
+    { id: "guide", on: true, group: 1, ico: "🗺", name: "Экскурсия с гидом по Переславлю-Залесскому" },
+  ];
+  var extra = { id: "" };
+  function extrasPage() {
+    var list = EXTRAS.filter(function (x) { return x.on; });
+    if (!extra.id && list.length) extra.id = list[0].id;
+    var today = isoDate(new Date());
+    var group = function (g, title) {
+      var xs = list.filter(function (x) { return x.group === g; });
+      return xs.length ? '<p class="h2">' + t(title) + '</p><div class="svc">' + xs.map(function (x) {
+        return '<button class="card svc-tile' + (extra.id === x.id ? " on" : "") + '" data-extra="' + x.id + '"><span class="svc-ico">' + x.ico + "</span><b>" + t(x.name) + '</b><span class="svc-check">✓</span></button>';
+      }).join("") + "</div>" : "";
+    };
+    return '<div class="page"><a class="back" href="#home">← Главная</a><p class="eyebrow">' + t("Досуг") + '</p><h1 class="title">' + t("Отдых <em>по-своему</em>") + "</h1>" +
+      '<div class="card pad ask-note"><span class="info-ico">i</span><span class="muted small">' + t("Наличие, время и цену уточнит ресепшен. Отправьте заявку — администратор перезвонит или напишет.") + "</span></div>" +
+      group(0, "У гостиницы") + group(1, "Прогулки и экскурсии") +
+      '<div class="card pad" style="display:grid;gap:12px">' +
+      '<div class="grid2"><label class="field">' + t("Дата") + '<input type="date" id="exDate" min="' + today + '" value="' + today + '"></label>' +
+      '<label class="field">' + t("Время") + '<input type="time" id="exTime" value="12:00"></label></div>' +
+      '<label class="field">' + t("Сколько человек") + '<input type="number" id="exPeople" min="1" max="30" value="2"></label>' +
+      '<label class="field">' + t("Комментарий") + '<textarea id="exNote"></textarea></label></div>' +
+      '<div id="send">' + reqSend() + "</div>" +
+      '<a class="card pad info-tile" href="#nearby"><span class="info-ico">📍</span><span><b>' + t("Что рядом") + '</b><span class="muted small">' + t("Озеро, музеи, кафе, такси — с маршрутом") + "</span></span></a></div>";
+  }
+  function extrasText() {
+    var x = EXTRAS.filter(function (e) { return e.id === extra.id && e.on; })[0];
+    if (!x) return "";
+    var d = val("exDate"), dd = d ? new Date(d + "T00:00:00").toLocaleDateString("ru-RU", { day: "numeric", month: "long" }) : "";
+    var s = "Заявка: " + x.name + " (приложение SAMVAN)\nПрошу уточнить наличие и цену.";
+    if (dd) s += "\nКогда: " + dd + (val("exTime") ? ", " + val("exTime") : "");
+    if (val("exPeople")) s += "\nЧеловек: " + val("exPeople");
+    s += roomLine();
+    if (val("exNote")) s += "\nКомментарий: " + val("exNote");
+    return s + guestLines();
+  }
+
+  // ---------- погода (Open-Meteo, нужен интернет) и афиша ----------
+  var GEO = { lat: 56.7366, lon: 38.8543 }; // Переславль-Залесский
+  var WMO = [[0, "☀️", "Ясно"], [2, "🌤", "Переменная облачность"], [3, "☁️", "Пасмурно"], [48, "🌫", "Туман"], [57, "🌦", "Морось"], [67, "🌧", "Дождь"], [77, "🌨", "Снег"], [82, "🌧", "Ливень"], [86, "🌨", "Снегопад"], [99, "⛈", "Гроза"]];
+  function wmo(code) { for (var i = 0; i < WMO.length; i++) if (code <= WMO[i][0]) return WMO[i]; return WMO[WMO.length - 1]; }
+  function weatherPage() {
+    var st = profile.stay;
+    var q = encodeURIComponent("афиша Переславль-Залесский" + (st ? " " + day(st.in).toLocaleDateString("ru-RU", { day: "numeric", month: "long" }) : ""));
+    return '<div class="page"><a class="back" href="#home">← Главная</a><p class="eyebrow">' + t("Переславль-Залесский") + '</p><h1 class="title">' + t("Погода и <em>афиша</em>") + "</h1>" +
+      '<p class="muted small">' + (st ? t("На даты вашей брони:") + " " + when2(st.in) + " — " + when2(st.out) : t("Прогноз на ближайшие дни. Отправьте заявку на бронь — и здесь будут ваши даты.")) + "</p>" +
+      '<div id="wx" class="wx"><div class="card pad muted">' + t("Загружаю прогноз…") + "</div></div>" +
+      '<p class="h2">' + t("Афиша") + "</p>" +
+      '<a class="card pad info-tile" href="https://yandex.ru/search/?text=' + q + '"><span class="info-ico">🎭</span><span><b>' + t("События в Переславле") + '</b><span class="muted small">' + t("Концерты, выставки и праздники — поиск в Яндексе") + "</span></span></a>" +
+      '<a class="card pad info-tile" href="#nearby"><span class="info-ico">📍</span><span><b>' + t("Что рядом") + '</b><span class="muted small">' + t("Озеро, музеи, кафе, такси — с маршрутом") + "</span></span></a></div>";
+  }
+  function when2(iso) { return day(iso).toLocaleDateString(locale(), { day: "numeric", month: "long" }); }
+  function loadWeather() {
+    var box = document.getElementById("wx");
+    if (!box) return;
+    var url = "https://api.open-meteo.com/v1/forecast?latitude=" + GEO.lat + "&longitude=" + GEO.lon +
+      "&daily=weather_code,temperature_2m_max,temperature_2m_min,precipitation_probability_max&timezone=Europe%2FMoscow&forecast_days=16";
+    function show(data, cached) {
+      var d = data.daily, st = profile.stay, rows = [];
+      for (var i = 0; i < d.time.length; i++) {
+        var iso = d.time[i];
+        if (st && st.in && (iso < st.in || iso > st.out)) continue;
+        if (iso < isoDate(new Date())) continue;
+        rows.push(i);
+      }
+      var note = "";
+      if (st && !rows.length) { note = '<p class="muted small">' + t("Ваши даты пока дальше, чем прогноз (16 дней). Вот ближайшие дни:") + "</p>"; rows = [0, 1, 2, 3, 4, 5, 6]; }
+      if (!st) rows = rows.slice(0, 7);
+      box.innerHTML = note + rows.map(function (i) {
+        var w = wmo(d.weather_code[i]);
+        return '<div class="card wx-day"><span class="wx-d"><b>' + day(d.time[i]).toLocaleDateString(locale(), { weekday: "short" }).replace(".", "") + '</b><span class="muted small">' + when2(d.time[i]) + '</span></span>' +
+          '<span class="wx-ico">' + w[1] + '</span><span class="wx-t"><b>' + Math.round(d.temperature_2m_max[i]) + '°</b> <span class="muted">' + Math.round(d.temperature_2m_min[i]) + "°</span></span>" +
+          '<span class="muted small wx-p">' + t(w[2]) + (d.precipitation_probability_max[i] != null ? " · " + d.precipitation_probability_max[i] + "%" : "") + "</span></div>";
+      }).join("") + (cached ? '<p class="muted small">' + t("Нет интернета: показан прогноз от") + ' <span translate="no">' + when(cached) + "</span></p>" : '<p class="muted small">' + t("Данные: Open-Meteo") + "</p>");
+    }
+    fetch(url).then(function (r) { return r.json(); }).then(function (data) {
+      if (!data.daily) throw 0;
+      store("samvan-wx", { at: Date.now(), data: data });
+      if (document.getElementById("wx")) show(data);
+    }).catch(function () {
+      var c = load("samvan-wx", null), b = document.getElementById("wx");
+      if (!b) return;
+      if (c) show(c.data, c.at);
+      else b.innerHTML = '<div class="card pad"><p style="font-weight:600">' + t("Нужен интернет") + '</p><p class="muted small">' + t("Прогноз погоды загружается из интернета. Подключитесь к сети и откройте страницу ещё раз.") + "</p></div>";
+    });
+  }
+
+  // ---------- частые вопросы (только проверенные факты) ----------
+  function faqPage() {
+    var qa = [
+      ["Во сколько заезд и выезд?", t("Заезд с") + " " + HOTEL.checkIn + ", " + t("выезд до") + " " + HOTEL.checkOut + "."],
+      ["Можно выехать позже?", t("Да, поздний выезд можно заказать в магазине приложения.") + ' <a href="#item/late-checkout">' + t("Заказать") + " <span>→</span></a>"],
+      ["Есть ли парковка?", t("Да, бесплатная.")],
+      ["Есть ли Wi-Fi?", t("Да, бесплатный. Пароль подскажут на ресепшене.")],
+      ["Можно с питомцем?", t("Да, с питомцем до 5 кг, за доплату. Стоимость уточните на ресепшене.")],
+      ["Входит ли завтрак?", t("Питание в стоимость не входит. Завтрак можно заказать в номер в магазине приложения.") + ' <a href="#item/breakfast">' + t("Заказать") + " <span>→</span></a>"],
+      ["Как оплатить?", t("Онлайн-оплата пока не работает. Отправьте заявку: администратор подтвердит и расскажет, как оплатить.")],
+      ["Ресепшен работает ночью?", t("Да, круглосуточно.")],
+      ["Как изменить или отменить бронь?", t("Позвоните на ресепшен:") + ' <a href="tel:' + HOTEL.tel + '">' + esc(HOTEL.phone) + "</a>"],
+      ["Как добраться?", "<span>" + esc(HOTEL.address) + '</span>. <a href="' + HOTEL.route + '">' + t("Построить маршрут") + " <span>→</span></a>"],
+    ];
+    return '<div class="page"><a class="back" href="#home">← Главная</a><p class="eyebrow">' + t("Вопросы") + '</p><h1 class="title">' + t("Частые <em>вопросы</em>") + "</h1>" +
+      qa.map(function (x) { return '<details class="card pad faq"><summary><b>' + t(x[0]) + '</b><span class="faq-plus">+</span></summary><p>' + x[1] + "</p></details>"; }).join("") +
+      '<div class="card pad dark" style="display:grid;gap:10px"><p class="h2" style="margin:0">' + t("Не нашли ответ?") + '</p><a class="btn" href="tel:' + HOTEL.tel + '">' + t("Позвонить") + " " + esc(HOTEL.phone) + "</a></div></div>";
+  }
+
+  // ---------- общая часть заявок ----------
+  var REQ = { service: serviceText, party: partyText, gift: giftText, extras: extrasText };
+  var REQ_TITLE = { service: "Сервис в номер", party: "Праздник", gift: "Подарочный сертификат", extras: "Досуг" };
+  function curPage() { return (location.hash || "#home").slice(1).split("/")[0]; }
+  function reqSend() {
+    var f = REQ[curPage()], text = f ? f() : "";
+    return text ? sendBlock(text) : '<div class="card pad muted small">' + t("Выберите, что нужно, и здесь появится заявка для ресепшена.") + "</div>";
+  }
+  function refreshReq() {
+    var p = curPage();
+    if (!REQ[p]) return;
+    if (p === "gift") drawGift();
+    var s = document.getElementById("send");
+    if (s) s.innerHTML = reqSend();
+  }
+
   function when(ms) {
     var d = new Date(ms);
     var loc = { en: "en-GB", hy: "hy-AM" }[window.SAMVAN_LANG] || "ru-RU";
@@ -744,6 +1055,7 @@
       '<label class="field">Имя и фамилия<input data-p="name" autocomplete="name" value="' + esc(profile.name || "") + '"></label>' +
       '<label class="field">Телефон<input data-p="phone" type="tel" autocomplete="tel" placeholder="+7" value="' + esc(profile.phone || "") + '"></label>' +
       '<label class="field">Номер комнаты (если вы уже у нас)<input data-p="room" inputmode="numeric" value="' + esc(profile.room || "") + '"></label>' +
+      (canScan() ? '<button class="btn btn-outline" data-scan>' + t("Сканировать QR-код в номере") + "</button>" : "") +
       '<p class="muted small">Сохраняется само. Данные хранятся только на этом телефоне и никуда не отправляются, пока вы сами не отправите заявку.</p></div>' +
       '<div class="card pad" style="display:grid;gap:10px"><p class="muted small">' + t("Оформление") + "</p>" +
       '<div class="seg">' + [["auto", t("Как в телефоне")], ["light", t("Светлая")], ["dark", t("Тёмная")]].map(function (o) {
@@ -753,7 +1065,7 @@
       '<button class="card pad info-tile share-tile" data-share="app"><span class="info-ico">↗</span><span><b>' + t("Поделиться приложением") + '</b><span class="muted small">' + t("Отправьте ссылку друзьям одной кнопкой") + "</span></span></button>" +
       '<p class="h2">' + t("История") + "</p>" +
       (history.length ? history.map(function (h, i) {
-        return '<details class="card pad hist"><summary><span class="hist-ico">' + (h.kind === "book" ? "🛏" : "🛍") + "</span>" +
+        return '<details class="card pad hist"><summary><span class="hist-ico">' + ({ book: "🛏", order: "🛍" }[h.kind] || "🛎") + "</span>" +
           '<span class="hist-main"><b>' + esc(h.title) + '</b><span class="muted small">' + when(h.at) + "</span></span>" +
           (h.sum ? '<span class="hist-sum">' + rub(h.sum) + "</span>" : "") + "</summary>" +
           '<div class="preview" style="margin-top:12px">' + esc(h.text) + "</div>" +
@@ -826,6 +1138,13 @@
       case "shop": if (arg === "fav" && Object.keys(fav).length) shopCat = "fav"; else if (shopCat === "fav" && !Object.keys(fav).length) shopCat = "all"; html = shop(); break;
       case "compare": html = comparePage(); tab = "rooms"; break;
       case "nearby": html = nearbyPage(); tab = "contacts"; break;
+      case "qr": setRoom(arg); location.replace("#service"); return;
+      case "service": html = servicePage(); tab = "home"; break;
+      case "party": html = partyPage(); tab = "home"; break;
+      case "gift": html = giftPage(); tab = "home"; break;
+      case "extras": html = extrasPage(); tab = "home"; break;
+      case "weather": html = weatherPage(); tab = "home"; break;
+      case "faq": html = faqPage(); tab = "contacts"; break;
       case "item": html = itemPage(arg); tab = "shop"; break;
       case "cart": html = cartPage(); tab = "shop"; break;
       case "book": html = bookPage(arg); tab = "rooms"; break;
@@ -845,6 +1164,8 @@
     if (page === "book") { calMonth = null; calPick = "in"; fixBook(null); drawCal(); refreshBook(); }
     updateFab();
     if (page === "tour") startTour(arg);
+    if (REQ[page]) refreshReq();
+    if (page === "weather") loadWeather();
   }
   // Даты и гости всегда допустимые: выезд позже заезда, гостей не больше, чем мест в номере.
   function fixBook(t) {
@@ -891,7 +1212,9 @@
     var a = e.target.closest("#send a, #send [data-copy]");
     if (a) {
       var text = (document.getElementById("preview") || {}).textContent || "";
-      if (location.hash === "#cart") {
+      if (REQ[curPage()]) {
+        remember({ kind: "req", title: REQ_TITLE[curPage()], text: text });
+      } else if (location.hash === "#cart") {
         var lines = cartLines(), items = {};
         lines.forEach(function (l) { items[l.s.slug] = l.q; });
         remember({ kind: "order", title: "Заказ в номер · " + lines.length + " поз.", sum: total(lines), text: text, items: items });
@@ -900,9 +1223,30 @@
         var calc = (document.getElementById("calc") || {}).textContent || "";
         var m = calc.match(/= ([\d\s\u00a0]+)₽/);
         remember({ kind: "book", title: "Бронь · " + (r ? r.name : "номер"), sum: m ? +m[1].replace(/\D/g, "") : 0, text: text });
+        profile.stay = { in: (document.getElementById("in") || {}).value, out: (document.getElementById("out") || {}).value };
+        store("samvan-profile", profile);
       }
       return;
     }
+    if (e.target.closest("[data-scan]")) { try { window.SamvanApp.scan(); } catch (er) {} return; }
+    var sv = e.target.closest("[data-svc]");
+    if (sv) {
+      var k = sv.getAttribute("data-svc");
+      if (svc.sel[k]) delete svc.sel[k]; else svc.sel[k] = 1;
+      sv.classList.toggle("on", !!svc.sel[k]);
+      document.getElementById("alarmBox").hidden = !svc.sel.alarm;
+      document.getElementById("repairBox").hidden = !svc.sel.repair;
+      refreshReq(); return;
+    }
+    var oc = e.target.closest("[data-occ]");
+    if (oc) { party.occ = +oc.getAttribute("data-occ"); [].forEach.call(document.querySelectorAll("[data-occ]"), function (b) { b.classList.toggle("chip-on", b === oc); }); refreshReq(); return; }
+    var po = e.target.closest("[data-party]");
+    if (po) { var pk = po.getAttribute("data-party"); if (party.sel[pk]) delete party.sel[pk]; else party.sel[pk] = 1; po.classList.toggle("on", !!party.sel[pk]); refreshReq(); return; }
+    var am = e.target.closest("[data-amount]");
+    if (am) { gift.amount = +am.getAttribute("data-amount"); document.getElementById("giftOther").value = ""; [].forEach.call(document.querySelectorAll("[data-amount]"), function (b) { b.classList.toggle("on", b === am); }); refreshReq(); return; }
+    if (e.target.closest("[data-gift-share]")) { shareGift(); return; }
+    var ex = e.target.closest("[data-extra]");
+    if (ex) { extra.id = ex.getAttribute("data-extra"); [].forEach.call(document.querySelectorAll("[data-extra]"), function (b) { b.classList.toggle("on", b === ex); }); refreshReq(); return; }
     var sh = e.target.closest("[data-share]");
     if (sh) { e.preventDefault(); doShare(sh.getAttribute("data-share")); return; }
     var ct = e.target.closest("[data-cat]");
@@ -957,9 +1301,15 @@
   document.addEventListener("input", function (e) {
     if (e.target.id === "shopQ") { shopQ = e.target.value; var g = document.getElementById("shopGrid"); if (g) g.innerHTML = shopGrid(); return; }
     if (e.target.id === "whenTime") { deliver.time = e.target.value; refreshOrder(); return; }
+    if (REQ[curPage()]) {
+      if (e.target.id === "giftOther" && e.target.value) [].forEach.call(document.querySelectorAll("[data-amount]"), function (b) { b.classList.remove("on"); });
+      if (e.target.id === "alarmAt") svc.alarm = e.target.value;
+      refreshReq(); return;
+    }
     if (e.target.hasAttribute && e.target.hasAttribute("data-p")) {
       profile[e.target.getAttribute("data-p")] = e.target.value.trim();
       store("samvan-profile", profile);
+      refreshReq();
       return;
     }
     if (location.hash.indexOf("#book") === 0) { fixBook(e.target); drawCal(); refreshBook(); }
