@@ -1,6 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
+<!-- Значок «Солнце над озером», объёмный (нарисован в kie.ai, вариант 1). Монохромный слой для тематических значков Android 13+ остаётся векторным. -->
 <adaptive-icon xmlns:android="http://schemas.android.com/apk/res/android">
-    <background android:drawable="@color/logo_orange" />
-    <foreground android:drawable="@drawable/ic_fg" />
+    <background android:drawable="@color/icon_orange" />
+    <foreground android:drawable="@drawable/ic_fg_art" />
     <monochrome android:drawable="@drawable/ic_fg" />
 </adaptive-icon>

@@ -2,6 +2,7 @@
 <resources>
     <!-- Логотип «Солнце над озером» -->
     <color name="logo_orange">#FF5A1F</color>
+    <color name="icon_orange">#E05927</color>
     <color name="dark">#111111</color>
     <color name="background">#ECECE8</color>
 </resources>

@@ -186,6 +186,8 @@
   }
 
   // ---------- страницы ----------
+  // Объёмные иконки (нарисованы в kie.ai): "@имя" → ico/имя.webp, иначе текст как есть.
+  function ic(v) { return v && v.charAt(0) === "@" ? '<img class="ico-img" src="ico/' + v.slice(1) + '.webp" alt="">' : v; }
   function home() {
     var r = D.rooms.slice().sort(function (a, b) { return a.price - b.price; })[0];
     return (
@@ -206,11 +208,11 @@
       servicesGrid() +
       '<div class="grid2">' +
       '<a class="card pad tile" href="#info"><span class="info-ico">i</span><b>' + t("Гостю") + '</b><span class="muted small">' + t("Заезд, Wi-Fi, парковка") + "</span></a>" +
-      '<a class="card pad tile" href="#nearby"><span class="info-ico">📍</span><b>' + t("Что рядом") + '</b><span class="muted small">' + t("Озеро, музеи, кафе, такси") + "</span></a></div>" +
+      '<a class="card pad tile" href="#nearby"><span class="info-ico">' + ic("@nearby") + '</span><b>' + t("Что рядом") + '</b><span class="muted small">' + t("Озеро, музеи, кафе, такси") + "</span></a></div>" +
       '<a class="card room" href="#tour"><div class="ph" style="height:170px"><img src="hotels/samvan/real/preview.jpg" alt=""></div>' +
       '<div class="body"><p class="eyebrow">3D-тур</p><p class="h2" style="margin:0;font-size:20px">Посмотрите номера в 3D</p>' +
       '<p class="muted small">Настоящие фото 360°: осмотритесь, загляните в ванную</p></div></a>' +
-      '<a class="card dark pad" href="#shop" style="display:grid;gap:6px"><p class="eyebrow">Магазин в номер</p>' +
+      '<a class="card banner" href="#shop" style="gap:6px"><img src="photos/banner-breakfast.jpg" alt=""><p class="eyebrow">Магазин в номер</p>' +
       '<p class="h2" style="margin:0">Завтрак, соки, шашлык и массаж</p><p class="muted small">Выберите, а мы привезём в номер</p></a>' +
       '<p class="h2">Номера</p>' + D.rooms.map(roomCard).join("") +
       '<button class="card pad info-tile share-tile" data-share="app"><span class="info-ico">↗</span><span><b>' + t("Поделиться приложением") + '</b><span class="muted small">' + t("Отправьте ссылку друзьям одной кнопкой") + "</span></span></button>" +
@@ -222,7 +224,7 @@
     var sum = list.reduce(function (a, x) { return a + x.price; }, 0);
     var sale = D.services.filter(function (x) { return x.oldPrice; })[0];
     return (
-      '<div class="card pad promo"><p class="eyebrow">' + t("Пакет «Для двоих»") + '</p>' +
+      '<div class="card banner promo" style="min-height:220px"><img src="photos/banner-romance.jpg" alt=""><p class="eyebrow">' + t("Пакет «Для двоих»") + '</p>' +
       '<p class="h2" style="margin:0">' + list.map(function (x) { return esc(x.name); }).join(" + ") + "</p>" +
       '<p class="price">' + rub(sum) + "</p>" +
       '<button class="btn" data-bundle>' + t("Добавить всё в корзину") + "</button></div>" +
@@ -624,8 +626,8 @@
       (HOTEL.tg ? '<a class="btn btn-tg" href="https://t.me/' + HOTEL.tg + '">' + t("Написать в Telegram") + "</a>" : "") +
       '<a class="btn btn-outline" href="sms:' + HOTEL.tel + '">' + t("Написать SMS") + "</a></div>" +
       '<a class="card pad info-tile" href="#info"><span class="info-ico">i</span><span><b>' + t("Информация для гостя") + '</b><span class="muted small">' + t("Заезд, Wi-Fi, парковка, как добраться") + "</span></span></a>" +
-      '<a class="card pad info-tile" href="#nearby"><span class="info-ico">📍</span><span><b>' + t("Что рядом") + '</b><span class="muted small">' + t("Озеро, музеи, кафе, такси — с маршрутом") + "</span></span></a>" +
-      '<a class="card pad info-tile" href="#faq"><span class="info-ico">?</span><span><b>' + t("Частые вопросы") + '</b><span class="muted small">' + t("Заезд, оплата, питомцы, завтрак") + "</span></span></a>" +
+      '<a class="card pad info-tile" href="#nearby"><span class="info-ico">' + ic("@nearby") + '</span><span><b>' + t("Что рядом") + '</b><span class="muted small">' + t("Озеро, музеи, кафе, такси — с маршрутом") + "</span></span></a>" +
+      '<a class="card pad info-tile" href="#faq"><span class="info-ico">' + ic("@faq") + '</span><span><b>' + t("Частые вопросы") + '</b><span class="muted small">' + t("Заезд, оплата, питомцы, завтрак") + "</span></span></a>" +
       '<a class="card pad info-tile" href="' + HOTEL.reviews + '"><span class="info-ico">★</span><span><b>' + t("Оценить нас") + '</b><span class="muted small">' + t("Отзыв на Яндекс Картах") + "</span></span></a>" +
       '<div class="card pad" style="display:grid;gap:10px"><p class="muted small">Адрес</p><p style="font-weight:600">' + esc(HOTEL.address) + "</p>" +
       '<a class="btn btn-dark" href="' + HOTEL.map + '">Открыть на карте</a></div>' +
@@ -699,7 +701,7 @@
   function welcome() {
     if (load("samvan-welcome", 0)) return;
     var slides = [
-      ["photos/hero.jpg", "Добро пожаловать в SAMVAN", "Гостиница у Плещеева озера в Переславле-Залесском. Приложение работает даже без интернета."],
+      ["photos/welcome.jpg", "Добро пожаловать в SAMVAN", "Гостиница у Плещеева озера в Переславле-Залесском. Приложение работает даже без интернета."],
       ["photos/standard.jpg", "Бронь в пару касаний", "Выберите номер, отметьте даты в календаре и отправьте заявку на ресепшен."],
       ["photos/breakfast.jpg", "Заказ в номер", "Завтрак, напитки, массаж и подарки — добавьте в корзину, и мы привезём."],
     ];
@@ -760,29 +762,29 @@
   }
   function servicesGrid() {
     var tiles = [
-      ["#service", "🛎", "Сервис в номер", "Уборка, полотенца, будильник"],
-      ["#party", "🎉", "Праздник", "День рождения, годовщина, предложение"],
-      ["#gift", "🎁", "Сертификат", "Подарок с картинкой"],
-      ["#extras", "🌿", "Досуг", "Баня, мангал, прокат, экскурсии"],
-      ["#weather", "⛅", "Погода и афиша", "На дни вашего отдыха"],
-      ["#faq", "❓", "Вопросы", "Короткие ответы"],
+      ["#service", "@service", "Сервис в номер", "Уборка, полотенца, будильник"],
+      ["#party", "@party", "Праздник", "День рождения, годовщина, предложение"],
+      ["#gift", "@gift", "Сертификат", "Подарок с картинкой"],
+      ["#extras", "@leisure", "Досуг", "Баня, мангал, прокат, экскурсии"],
+      ["#weather", "@weather", "Погода и афиша", "На дни вашего отдыха"],
+      ["#faq", "@faq", "Вопросы", "Короткие ответы"],
     ];
     return '<p class="h2">' + t("Сервисы") + '</p><div class="grid2">' + tiles.map(function (x) {
-      return '<a class="card pad tile" href="' + x[0] + '"><span class="info-ico">' + x[1] + "</span><b>" + t(x[2]) + '</b><span class="muted small">' + t(x[3]) + "</span></a>";
+      return '<a class="card pad tile" href="' + x[0] + '"><span class="info-ico">' + ic(x[1]) + "</span><b>" + t(x[2]) + '</b><span class="muted small">' + t(x[3]) + "</span></a>";
     }).join("") + "</div>";
   }
 
   // ---------- заявки на сервис ----------
   var SVC = [
-    ["clean", "🧹", "Уборка номера"], ["towels", "🧺", "Свежие полотенца"], ["dnd", "🌙", "Не беспокоить"],
-    ["repair", "🔧", "Сообщить о поломке"], ["alarm", "⏰", "Звонок-будильник"],
+    ["clean", "@cleaning", "Уборка номера"], ["towels", "@towels", "Свежие полотенца"], ["dnd", "@dnd", "Не беспокоить"],
+    ["repair", "@repair", "Сообщить о поломке"], ["alarm", "@alarm", "Звонок-будильник"],
   ];
   var svc = { sel: {}, alarm: "07:00" };
   function servicePage() {
     return '<div class="page"><a class="back" href="#home">← Главная</a><p class="eyebrow">' + t("Сервис") + '</p><h1 class="title">' + t("Что <em>сделать</em>?") + "</h1>" +
       qrBanner() +
       '<div class="svc">' + SVC.map(function (x) {
-        return '<button class="card svc-tile' + (svc.sel[x[0]] ? " on" : "") + '" data-svc="' + x[0] + '"><span class="svc-ico">' + x[1] + "</span><b>" + t(x[2]) + '</b><span class="svc-check">✓</span></button>';
+        return '<button class="card svc-tile' + (svc.sel[x[0]] ? " on" : "") + '" data-svc="' + x[0] + '"><span class="svc-ico">' + ic(x[1]) + "</span><b>" + t(x[2]) + '</b><span class="svc-check">✓</span></button>';
       }).join("") + "</div>" +
       '<div class="card pad" style="display:grid;gap:12px">' + roomField() +
       '<label class="field" id="alarmBox"' + (svc.sel.alarm ? "" : " hidden") + ">" + t("Разбудить в") + '<input type="time" id="alarmAt" value="' + svc.alarm + '"></label>' +
@@ -914,12 +916,12 @@
   // Есть ли это в гостинице, пока не известно: всё — заявка «уточнить на ресепшене», без цен.
   // Чтобы убрать раздел, поставьте on: false.
   var EXTRAS = [
-    { id: "banya", on: true, group: 0, ico: "🧖", name: "Баня" },
-    { id: "grill", on: true, group: 0, ico: "🔥", name: "Мангал" },
-    { id: "gazebo", on: true, group: 0, ico: "⛱", name: "Беседка" },
-    { id: "boat", on: true, group: 1, ico: "🚣", name: "Прокат лодки" },
-    { id: "bike", on: true, group: 1, ico: "🚲", name: "Прокат велосипеда" },
-    { id: "guide", on: true, group: 1, ico: "🗺", name: "Экскурсия с гидом по Переславлю-Залесскому" },
+    { id: "banya", on: true, group: 0, ico: "@banya", name: "Баня" },
+    { id: "grill", on: true, group: 0, ico: "@grill", name: "Мангал" },
+    { id: "gazebo", on: true, group: 0, ico: "@gazebo", name: "Беседка" },
+    { id: "boat", on: true, group: 1, ico: "@leisure", name: "Прокат лодки" },
+    { id: "bike", on: true, group: 1, ico: "@bike", name: "Прокат велосипеда" },
+    { id: "guide", on: true, group: 1, ico: "@guide", name: "Экскурсия с гидом по Переславлю-Залесскому" },
   ];
   var extra = { id: "" };
   function extrasPage() {
@@ -929,10 +931,11 @@
     var group = function (g, title) {
       var xs = list.filter(function (x) { return x.group === g; });
       return xs.length ? '<p class="h2">' + t(title) + '</p><div class="svc">' + xs.map(function (x) {
-        return '<button class="card svc-tile' + (extra.id === x.id ? " on" : "") + '" data-extra="' + x.id + '"><span class="svc-ico">' + x.ico + "</span><b>" + t(x.name) + '</b><span class="svc-check">✓</span></button>';
+        return '<button class="card svc-tile' + (extra.id === x.id ? " on" : "") + '" data-extra="' + x.id + '"><span class="svc-ico">' + ic(x.ico) + "</span><b>" + t(x.name) + '</b><span class="svc-check">✓</span></button>';
       }).join("") + "</div>" : "";
     };
     return '<div class="page"><a class="back" href="#home">← Главная</a><p class="eyebrow">' + t("Досуг") + '</p><h1 class="title">' + t("Отдых <em>по-своему</em>") + "</h1>" +
+      '<div class="banner" style="min-height:160px"><img src="photos/banner-banya.jpg" alt=""><p class="h2" style="color:#fff">' + t("Баня, мангал и озеро рядом") + "</p></div>" +
       '<div class="card pad ask-note"><span class="info-ico">i</span><span class="muted small">' + t("Наличие, время и цену уточнит ресепшен. Отправьте заявку — администратор перезвонит или напишет.") + "</span></div>" +
       group(0, "У гостиницы") + group(1, "Прогулки и экскурсии") +
       '<div class="card pad" style="display:grid;gap:12px">' +
@@ -941,7 +944,7 @@
       '<label class="field">' + t("Сколько человек") + '<input type="number" id="exPeople" min="1" max="30" value="2"></label>' +
       '<label class="field">' + t("Комментарий") + '<textarea id="exNote"></textarea></label></div>' +
       '<div id="send">' + reqSend() + "</div>" +
-      '<a class="card pad info-tile" href="#nearby"><span class="info-ico">📍</span><span><b>' + t("Что рядом") + '</b><span class="muted small">' + t("Озеро, музеи, кафе, такси — с маршрутом") + "</span></span></a></div>";
+      '<a class="card pad info-tile" href="#nearby"><span class="info-ico">' + ic("@nearby") + '</span><span><b>' + t("Что рядом") + '</b><span class="muted small">' + t("Озеро, музеи, кафе, такси — с маршрутом") + "</span></span></a></div>";
   }
   function extrasText() {
     var x = EXTRAS.filter(function (e) { return e.id === extra.id && e.on; })[0];
@@ -967,7 +970,7 @@
       '<div id="wx" class="wx"><div class="card pad muted">' + t("Загружаю прогноз…") + "</div></div>" +
       '<p class="h2">' + t("Афиша") + "</p>" +
       '<a class="card pad info-tile" href="https://yandex.ru/search/?text=' + q + '"><span class="info-ico">🎭</span><span><b>' + t("События в Переславле") + '</b><span class="muted small">' + t("Концерты, выставки и праздники — поиск в Яндексе") + "</span></span></a>" +
-      '<a class="card pad info-tile" href="#nearby"><span class="info-ico">📍</span><span><b>' + t("Что рядом") + '</b><span class="muted small">' + t("Озеро, музеи, кафе, такси — с маршрутом") + "</span></span></a></div>";
+      '<a class="card pad info-tile" href="#nearby"><span class="info-ico">' + ic("@nearby") + '</span><span><b>' + t("Что рядом") + '</b><span class="muted small">' + t("Озеро, музеи, кафе, такси — с маршрутом") + "</span></span></a></div>";
   }
   function when2(iso) { return day(iso).toLocaleDateString(locale(), { day: "numeric", month: "long" }); }
   function loadWeather() {
@@ -1061,11 +1064,11 @@
       '<div class="seg">' + [["auto", t("Как в телефоне")], ["light", t("Светлая")], ["dark", t("Тёмная")]].map(function (o) {
         return '<button data-theme-set="' + o[0] + '"' + (theme === o[0] ? ' class="on"' : "") + ">" + o[1] + "</button>"; }).join("") + "</div>" +
       langSwitch() + "</div>" +
-      (profile.remind && profile.remind > Date.now() ? '<div class="card pad info-tile"><span class="info-ico">🔔</span><span><b>' + t("Напоминание о заезде") + '</b><span class="muted small">' + when(profile.remind) + "</span></span></div>" : "") +
+      (profile.remind && profile.remind > Date.now() ? '<div class="card pad info-tile"><span class="info-ico">' + ic("@alarm") + '</span><span><b>' + t("Напоминание о заезде") + '</b><span class="muted small">' + when(profile.remind) + "</span></span></div>" : "") +
       '<button class="card pad info-tile share-tile" data-share="app"><span class="info-ico">↗</span><span><b>' + t("Поделиться приложением") + '</b><span class="muted small">' + t("Отправьте ссылку друзьям одной кнопкой") + "</span></span></button>" +
       '<p class="h2">' + t("История") + "</p>" +
       (history.length ? history.map(function (h, i) {
-        return '<details class="card pad hist"><summary><span class="hist-ico">' + ({ book: "🛏", order: "🛍" }[h.kind] || "🛎") + "</span>" +
+        return '<details class="card pad hist"><summary><span class="hist-ico">' + ic({ book: "@rooms", order: "@shop" }[h.kind] || "@service") + "</span>" +
           '<span class="hist-main"><b>' + esc(h.title) + '</b><span class="muted small">' + when(h.at) + "</span></span>" +
           (h.sum ? '<span class="hist-sum">' + rub(h.sum) + "</span>" : "") + "</summary>" +
           '<div class="preview" style="margin-top:12px">' + esc(h.text) + "</div>" +
