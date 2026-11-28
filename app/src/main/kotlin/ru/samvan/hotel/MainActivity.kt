@@ -169,6 +169,8 @@ class MainActivity : Activity() {
         super.onResume()
         // Пользователь вернулся из настроек с разрешением «Установка неизвестных приложений».
         Updater.resume(this)
+        // Приложение долго висело в фоне: проверим обновления, если пора (не чаще заданного интервала).
+        if (::web.isInitialized) web.postDelayed({ if (!isFinishing) Updater.check(this, false) }, 1500)
     }
 
     override fun onPause() {
@@ -242,12 +244,12 @@ class MainActivity : Activity() {
     private inner class Bridge {
         @JavascriptInterface
         fun checkUpdate() {
-            if (!isSite(pageUrl)) return
+            if (!isSite(pageUrl) && !isLocal(pageUrl)) return
             runOnUiThread { Updater.check(this@MainActivity, true) }
         }
 
         @JavascriptInterface
-        fun version(): String = if (isSite(pageUrl)) BuildConfig.VERSION_NAME else ""
+        fun version(): String = if (isSite(pageUrl) || isLocal(pageUrl)) BuildConfig.VERSION_NAME else ""
 
         /** «Поделиться»: системное меню отправки текста (в WebView нет navigator.share). */
         @JavascriptInterface
