@@ -701,14 +701,14 @@
   function welcome() {
     if (load("samvan-welcome", 0)) return;
     var slides = [
-      ["photos/welcome.jpg", "Добро пожаловать в SAMVAN", "Гостиница у Плещеева озера в Переславле-Залесском. Приложение работает даже без интернета."],
+      ["photos/welcome.jpg", "Добро пожаловать в SAMVAN", "Гостиница у Плещеева озера в Переславле-Залесском. Приложение работает даже без интернета.", "photos/welcome.mp4"],
       ["photos/standard.jpg", "Бронь в пару касаний", "Выберите номер, отметьте даты в календаре и отправьте заявку на ресепшен."],
       ["photos/breakfast.jpg", "Заказ в номер", "Завтрак, напитки, массаж и подарки — добавьте в корзину, и мы привезём."],
     ];
     var w = document.createElement("div"), i = 0;
     w.className = "welcome";
     w.innerHTML = '<div class="w-track">' + slides.map(function (sl, n) {
-      return '<section class="w-slide"><div class="w-ph"><img src="' + sl[0] + '" alt=""></div><div class="w-txt">' + (n === 0 ? '<div class="logo">' + LOGO + "SAMVAN</div>" : "") +
+      return '<section class="w-slide"><div class="w-ph">' + (sl[3] && !matchMedia("(prefers-reduced-motion: reduce)").matches ? '<video src="' + sl[3] + '" poster="' + sl[0] + '" autoplay muted loop playsinline preload="auto"></video>' : '<img src="' + sl[0] + '" alt="">') + '</div><div class="w-txt">' + (n === 0 ? '<div class="logo">' + LOGO + "SAMVAN</div>" : "") +
         '<h2 class="title">' + t(sl[1]) + '</h2><p class="muted">' + t(sl[2]) + "</p>" + (n === 0 ? langSwitch() : "") + "</div></section>";
     }).join("") + '</div><div class="w-foot"><div class="gal-dots">' + slides.map(function (x, n) { return "<i" + (n ? "" : ' class="on"') + "></i>"; }).join("") + "</div>" +
       '<button class="btn btn-outline" data-w="skip">' + t("Пропустить") + '</button><button class="btn" data-w="next">' + t("Дальше") + "</button></div>";
