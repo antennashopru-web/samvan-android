@@ -12,10 +12,18 @@
     checkIn: "14:00",
     checkOut: "12:00",
     rooms: 40,
+    // Мессенджеры ресепшена. WhatsApp предполагается на том же номере (ждём подтверждения от гостиницы),
+    // ник Telegram пока не известен: пока он пустой, кнопка Telegram не показывается.
+    wa: "79810216161",
+    tg: "",
+    reviews: "https://yandex.ru/maps/org/97973045903/reviews/",
+    route: "https://yandex.ru/maps/?rtext=~" + encodeURIComponent("Переславль-Залесский, улица Тихонравова, 45"),
   };
   var LOGO = '<svg viewBox="0 0 100 100"><rect width="100" height="100" rx="26" fill="#FF5A1F"/><path d="M29 54 A21 21 0 0 1 71 54 Z" fill="#fff"/><path d="M20 67 q7.5 -6 15 0 t15 0 t15 0 t15 0" fill="none" stroke="#fff" stroke-width="6" stroke-linecap="round"/><path d="M30 80 q5 -4.5 10 0 t10 0 t10 0 t10 0" fill="none" stroke="#fff" stroke-width="6" stroke-linecap="round"/></svg>';
 
   var app = document.getElementById("app");
+  function t(s) { return s; }
+  function langSwitch() { return ""; }
 
   // ---------- помощники ----------
   function esc(s) {
@@ -96,18 +104,60 @@
     return t;
   }
 
+  // ---------- избранное и «с этим заказывают» ----------
+  var fav = load("samvan-fav", {});
+  // Тема: auto (как в телефоне), light, dark.
+  var theme = load("samvan-theme", "auto");
+  function applyTheme() {
+    var dark = theme === "dark" || (theme === "auto" && window.matchMedia && matchMedia("(prefers-color-scheme: dark)").matches);
+    document.documentElement.setAttribute("data-theme", dark ? "dark" : "light");
+  }
+  applyTheme();
+  function isFav(slug) { return !!fav[slug]; }
+  function toggleFav(slug) { if (fav[slug]) delete fav[slug]; else fav[slug] = 1; store("samvan-fav", fav); }
+  function heart(slug, big) {
+    return '<button class="fav' + (big ? " fav-big" : "") + (isFav(slug) ? " on" : "") + '" data-fav="' + slug + '" aria-label="' + t("В избранное") + '">' +
+      '<svg viewBox="0 0 24 24"><path d="M12 20s-7-4.4-7-10a4 4 0 0 1 7-2.6A4 4 0 0 1 19 10c0 5.6-7 10-7 10z"/></svg></button>';
+  }
+  // Что логично докупить к услуге.
+  var PAIRS = {
+    juices: ["breakfast", "fondant", "late-checkout"],
+    shashlik: ["juices", "cheese-champagne", "late-checkout"],
+    breakfast: ["juices", "late-checkout", "fondant"],
+    "cheese-champagne": ["room-decor", "fondant", "late-checkout"],
+    fondant: ["cheese-champagne", "juices", "breakfast"],
+    "massage-60": ["late-checkout", "cheese-champagne", "juices"],
+    "late-checkout": ["breakfast", "massage-60", "transfer"],
+    "room-decor": ["cheese-champagne", "fondant", "massage-60"],
+    transfer: ["late-checkout", "breakfast", "juices"],
+  };
+  function suggest(slugs) {
+    var out = [];
+    slugs.forEach(function (sl) { (PAIRS[sl] || []).forEach(function (x) { if (slugs.indexOf(x) < 0 && out.indexOf(x) < 0 && item(x)) out.push(x); }); });
+    return out.slice(0, 4);
+  }
+  function suggestBlock(slugs) {
+    var list = suggest(slugs);
+    if (!list.length) return "";
+    return '<p class="h2">' + t("С этим заказывают") + '</p><div class="items">' + list.map(function (x) { return itemCard(item(x)); }).join("") + "</div>";
+  }
+  // Пакет «Для двоих» на главной: набор услуг по обычным ценам, одним нажатием в корзину.
+  var BUNDLE = ["room-decor", "cheese-champagne", "late-checkout"];
+
   // ---------- отправка заявки на ресепшен ----------
   function sendBlock(text) {
     var sms = "sms:" + HOTEL.tel + "?body=" + encodeURIComponent(text);
     return (
       '<div class="card pad" style="display:grid;gap:12px">' +
-      '<p class="h2" style="margin:0">Отправить на ресепшен</p>' +
-      '<p class="muted small">Без сервера оплатить онлайн нельзя. Отправьте заявку SMS или позвоните: администратор подтвердит и расскажет, как оплатить.</p>' +
+      '<p class="h2" style="margin:0">' + t("Отправить на ресепшен") + "</p>" +
+      '<p class="muted small">' + t("Без сервера оплатить онлайн нельзя. Отправьте заявку в мессенджер, SMS или позвоните: администратор подтвердит и расскажет, как оплатить.") + "</p>" +
       '<div class="preview" id="preview">' + esc(text) + "</div>" +
       '<div class="btn-row">' +
-      '<a class="btn" href="' + esc(sms) + '">Отправить SMS</a>' +
-      '<a class="btn btn-dark" href="tel:' + HOTEL.tel + '">Позвонить ' + esc(HOTEL.phone) + "</a>" +
-      '<button class="btn btn-outline" data-copy>Скопировать текст</button>' +
+      (HOTEL.wa ? '<a class="btn btn-wa" href="https://wa.me/' + HOTEL.wa + "?text=" + encodeURIComponent(text) + '">' + t("Отправить в WhatsApp") + "</a>" : "") +
+      (HOTEL.tg ? '<a class="btn btn-tg" href="https://t.me/' + HOTEL.tg + '" data-tg>' + t("Написать в Telegram") + "</a>" : "") +
+      '<a class="btn" href="' + esc(sms) + '">' + t("Отправить SMS") + "</a>" +
+      '<a class="btn btn-dark" href="tel:' + HOTEL.tel + '">' + t("Позвонить") + " " + esc(HOTEL.phone) + "</a>" +
+      '<button class="btn btn-outline" data-copy>' + t("Скопировать текст") + "</button>" +
       "</div></div>"
     );
   }
@@ -140,17 +190,52 @@
       '<h1 class="title">Вечер, который <em>хочется повторить</em></h1>' +
       '<a class="btn" href="#book">Забронировать номер</a></div></div>' +
       '<div class="grid2">' +
-      '<div class="card stat"><b>5,0</b><span class="muted small">рейтинг на Яндекс Картах, 119 оценок</span></div>' +
+      '<a class="card stat" href="' + HOTEL.reviews + '"><b>5,0 ★</b><span class="muted small">' + t("рейтинг на Яндекс Картах, 119 оценок") + "</span></a>" +
       '<div class="card stat"><b>от ' + rub(r.price) + '</b><span class="muted small">за ночь</span></div>' +
       '<div class="card stat"><b>' + HOTEL.rooms + '</b><span class="muted small">номеров</span></div>' +
       '<div class="card stat"><b>24/7</b><span class="muted small">ресепшен</span></div>' +
       "</div>" +
+      promoBlock() +
+      '<a class="card pad info-tile" href="#info"><span class="info-ico">i</span><span><b>' + t("Гостю") + '</b><span class="muted small">' + t("Заезд, Wi-Fi, парковка, питомцы, как добраться") + "</span></span></a>" +
       '<a class="card room" href="#tour"><div class="ph" style="height:170px"><img src="hotels/samvan/real/preview.jpg" alt=""></div>' +
       '<div class="body"><p class="eyebrow">3D-тур</p><p class="h2" style="margin:0;font-size:20px">Посмотрите номера в 3D</p>' +
       '<p class="muted small">Настоящие фото 360°: осмотритесь, загляните в ванную</p></div></a>' +
       '<a class="card dark pad" href="#shop" style="display:grid;gap:6px"><p class="eyebrow">Магазин в номер</p>' +
       '<p class="h2" style="margin:0">Завтрак, соки, шашлык и массаж</p><p class="muted small">Выберите, а мы привезём в номер</p></a>' +
       '<p class="h2">Номера</p>' + D.rooms.map(roomCard).join("") +
+      "</div>"
+    );
+  }
+  function promoBlock() {
+    var list = BUNDLE.map(item).filter(Boolean);
+    var sum = list.reduce(function (a, x) { return a + x.price; }, 0);
+    var sale = D.services.filter(function (x) { return x.oldPrice; })[0];
+    return (
+      '<div class="card pad promo"><p class="eyebrow">' + t("Пакет «Для двоих»") + '</p>' +
+      '<p class="h2" style="margin:0">' + list.map(function (x) { return esc(x.name); }).join(" + ") + "</p>" +
+      '<p class="price">' + rub(sum) + "</p>" +
+      '<button class="btn" data-bundle>' + t("Добавить всё в корзину") + "</button></div>" +
+      (sale ? '<a class="card pad sale" href="#item/' + sale.slug + '"><span class="sale-tag">−' + Math.round((1 - sale.price / sale.oldPrice) * 100) + '%</span><span><b>' + esc(sale.name) + "</b>" +
+        '<span class="price" style="font-size:18px">' + rub(sale.price) + '<span class="old">' + rub(sale.oldPrice) + "</span></span></span></a>" : "")
+    );
+  }
+  function infoPage() {
+    var rows = [
+      [t("Заезд"), t("с") + " " + HOTEL.checkIn], [t("Выезд"), t("до") + " " + HOTEL.checkOut],
+      [t("Ресепшен"), t("круглосуточно")], [t("Wi-Fi"), t("бесплатно, пароль на ресепшене")],
+      [t("Парковка"), t("бесплатно")], [t("Питомцы"), t("до 5 кг, платно")],
+      [t("Завтрак"), t("под заказ, в магазине приложения")], [t("Номеров"), String(HOTEL.rooms)],
+    ];
+    return (
+      '<div class="page"><p class="eyebrow">' + t("Гостю") + '</p><h1 class="title">' + t("Всё, что <em>нужно знать</em>") + "</h1>" +
+      '<div class="card pad"><div class="facts">' + rows.map(function (r) { return '<div class="fact"><span>' + r[0] + "</span><b>" + r[1] + "</b></div>"; }).join("") + "</div></div>" +
+      '<div class="card pad" style="display:grid;gap:10px"><p class="muted small">' + t("Адрес") + '</p><p style="font-weight:600">' + esc(t(HOTEL.address)) + "</p>" +
+      '<a class="btn btn-dark" href="' + HOTEL.route + '">' + t("Построить маршрут") + "</a>" +
+      '<a class="btn btn-outline" href="' + HOTEL.map + '">' + t("Открыть на карте") + "</a></div>" +
+      '<div class="card pad dark" style="display:grid;gap:10px"><p class="h2" style="margin:0">' + t("Понравилось у нас?") + "</p>" +
+      '<p class="muted small">' + t("Оценка на Яндекс Картах помогает другим гостям выбрать нас.") + "</p>" +
+      '<a class="btn" href="' + HOTEL.reviews + '">' + t("Оценить на Яндекс Картах") + " ★</a></div>" +
+      '<p class="muted small">' + t("Остальное подскажет ресепшен:") + ' <a href="tel:' + HOTEL.tel + '" style="color:var(--accent);font-weight:600">' + esc(HOTEL.phone) + "</a></p>" +
       "</div>"
     );
   }
@@ -186,17 +271,19 @@
     return (
       '<div class="card item"><a href="#item/' + s.slug + '"><img src="' + s.photo + '" alt="" loading="lazy"></a>' +
       (s.badge ? '<span class="tag">' + esc(s.badge) + "</span>" : "") +
-      '<button class="add" data-add="' + s.slug + '" aria-label="В корзину">+</button>' +
+      '<button class="add" data-add="' + s.slug + '" aria-label="' + t("В корзину") + '">+</button>' + heart(s.slug) +
       '<a class="body" href="#item/' + s.slug + '"><span class="name">' + esc(s.name) + "</span>" +
       (s.unit ? '<span class="muted small">' + esc(s.unit) + "</span>" : "") +
       '<span class="price">' + rub(s.price) + (s.oldPrice ? '<span class="old">' + rub(s.oldPrice) + "</span>" : "") + "</span></a></div>"
     );
   }
+  var shopFav = false;
   function shop() {
     var lines = cartLines();
     return (
       '<div class="page"><p class="eyebrow">Магазин в номер</p><h1 class="title">Закажите <em>в номер</em></h1>' +
-      '<div class="items">' + D.services.map(itemCard).join("") + "</div></div>"
+      (Object.keys(fav).length ? '<div class="chips"><a class="chip' + (shopFav ? "" : " chip-on") + '" href="#shop">' + t("Все") + '</a><a class="chip' + (shopFav ? " chip-on" : "") + '" href="#shop/fav">♥ ' + t("Избранное") + " · " + Object.keys(fav).length + "</a></div>" : "") +
+      '<div class="items">' + D.services.filter(function (x) { return !shopFav || isFav(x.slug); }).map(itemCard).join("") + "</div></div>"
     );
   }
   function itemPage(slug) {
@@ -204,7 +291,7 @@
     if (!s) return shop();
     return (
       '<div class="page"><a class="back" href="#shop">← Магазин</a>' +
-      '<div class="detail-ph"><img src="' + s.photo + '" alt=""></div>' +
+      '<div class="detail-ph" style="position:relative"><img src="' + s.photo + '" alt="">' + heart(s.slug, true) + "</div>" +
       '<div class="card pad" style="display:grid;gap:14px">' +
       (s.badge ? '<p class="eyebrow">' + esc(s.badge) + "</p>" : "") +
       '<h1 class="title" style="font-size:28px">' + esc(s.name) + "</h1>" +
@@ -213,7 +300,8 @@
       "<p>" + esc(s.story) + "</p>" +
       '<p style="font-weight:600">Что входит</p><ul class="list">' + s.includes.map(function (x) { return "<li>" + esc(x) + "</li>"; }).join("") + "</ul>" +
       '<div class="facts">' + s.facts.map(function (f) { return '<div class="fact"><span>' + esc(f.label) + "</span><b>" + esc(f.value) + "</b></div>"; }).join("") + "</div>" +
-      '<button class="btn" data-add="' + s.slug + '">В корзину</button></div></div>'
+      '<button class="btn" data-add="' + s.slug + '">' + t("В корзину") + "</button></div>" +
+      suggestBlock([s.slug]) + "</div>"
     );
   }
   function total(lines) { return lines.reduce(function (a, l) { return a + l.s.price * l.q; }, 0); }
@@ -238,7 +326,8 @@
       '<label class="field">Номер комнаты или имя гостя<input id="who" autocomplete="name" value="' + esc(profile.room || profile.name || "") + '"></label>' +
       '<label class="field">Когда привезти<input id="when" placeholder="например, завтра к 9:00"></label>' +
       '<label class="field">Комментарий<textarea id="note"></textarea></label></div>' +
-      '<div id="send">' + sendBlock(orderText(lines)) + "</div></div>"
+      '<div id="send">' + sendBlock(orderText(lines)) + "</div>" +
+      suggestBlock(lines.map(function (l) { return l.s.slug; })) + "</div>"
     );
   }
   function orderText(lines) {
@@ -297,7 +386,11 @@
       '<div class="card pad" style="display:grid;gap:14px">' +
       '<div><p class="muted small">Телефон ресепшена</p><p class="price">' + esc(HOTEL.phone) + "</p></div>" +
       '<a class="btn" href="tel:' + HOTEL.tel + '">Позвонить</a>' +
-      '<a class="btn btn-outline" href="sms:' + HOTEL.tel + '">Написать SMS</a></div>' +
+      (HOTEL.wa ? '<a class="btn btn-wa" href="https://wa.me/' + HOTEL.wa + '">' + t("Написать в WhatsApp") + "</a>" : "") +
+      (HOTEL.tg ? '<a class="btn btn-tg" href="https://t.me/' + HOTEL.tg + '">' + t("Написать в Telegram") + "</a>" : "") +
+      '<a class="btn btn-outline" href="sms:' + HOTEL.tel + '">' + t("Написать SMS") + "</a></div>" +
+      '<a class="card pad info-tile" href="#info"><span class="info-ico">i</span><span><b>' + t("Информация для гостя") + '</b><span class="muted small">' + t("Заезд, Wi-Fi, парковка, как добраться") + "</span></span></a>" +
+      '<a class="card pad info-tile" href="' + HOTEL.reviews + '"><span class="info-ico">★</span><span><b>' + t("Оценить нас") + '</b><span class="muted small">' + t("Отзыв на Яндекс Картах") + "</span></span></a>" +
       '<div class="card pad" style="display:grid;gap:10px"><p class="muted small">Адрес</p><p style="font-weight:600">' + esc(HOTEL.address) + "</p>" +
       '<a class="btn btn-dark" href="' + HOTEL.map + '">Открыть на карте</a></div>' +
       '<div class="facts">' +
@@ -326,13 +419,18 @@
       '<label class="field">Телефон<input data-p="phone" type="tel" autocomplete="tel" placeholder="+7" value="' + esc(profile.phone || "") + '"></label>' +
       '<label class="field">Номер комнаты (если вы уже у нас)<input data-p="room" inputmode="numeric" value="' + esc(profile.room || "") + '"></label>' +
       '<p class="muted small">Сохраняется само. Данные хранятся только на этом телефоне и никуда не отправляются, пока вы сами не отправите заявку.</p></div>' +
-      '<p class="h2">История</p>' +
+      '<div class="card pad" style="display:grid;gap:10px"><p class="muted small">' + t("Оформление") + "</p>" +
+      '<div class="seg">' + [["auto", t("Как в телефоне")], ["light", t("Светлая")], ["dark", t("Тёмная")]].map(function (o) {
+        return '<button data-theme-set="' + o[0] + '"' + (theme === o[0] ? ' class="on"' : "") + ">" + o[1] + "</button>"; }).join("") + "</div>" +
+      langSwitch() + "</div>" +
+      '<p class="h2">' + t("История") + "</p>" +
       (history.length ? history.map(function (h, i) {
         return '<details class="card pad hist"><summary><span class="hist-ico">' + (h.kind === "book" ? "🛏" : "🛍") + "</span>" +
           '<span class="hist-main"><b>' + esc(h.title) + '</b><span class="muted small">' + when(h.at) + "</span></span>" +
           (h.sum ? '<span class="hist-sum">' + rub(h.sum) + "</span>" : "") + "</summary>" +
           '<div class="preview" style="margin-top:12px">' + esc(h.text) + "</div>" +
-          (h.items ? '<button class="btn btn-outline" style="margin-top:10px;width:100%" data-repeat="' + i + '">Повторить заказ</button>' : "") +
+          (h.items ? '<button class="btn btn-outline" style="margin-top:10px;width:100%" data-repeat="' + i + '">' + t("Повторить заказ") + "</button>" : "") +
+          '<a class="btn btn-dark" style="margin-top:10px" href="' + HOTEL.reviews + '">' + t("Оценить на Яндекс Картах") + " ★</a>" +
           "</details>";
       }).join("") + '<button class="btn btn-outline" data-clear-history>Очистить историю</button>'
       : '<div class="card pad"><p class="muted">Здесь появятся ваши заявки на бронь и заказы в номер после отправки SMS или звонка.</p></div>') +
@@ -397,12 +495,13 @@
     switch (page) {
       case "rooms": html = rooms(); break;
       case "room": html = roomPage(arg); tab = "rooms"; break;
-      case "shop": html = shop(); break;
+      case "shop": shopFav = arg === "fav" && Object.keys(fav).length > 0; html = shop(); break;
       case "item": html = itemPage(arg); tab = "shop"; break;
       case "cart": html = cartPage(); tab = "shop"; break;
       case "book": html = bookPage(arg); tab = "rooms"; break;
       case "contacts": html = contacts(); break;
       case "profile": html = profilePage(); break;
+      case "info": html = infoPage(); tab = "contacts"; break;
       case "tour": html = tourPage(arg); tab = "rooms"; break;
       default: html = home(); tab = "home";
     }
@@ -470,6 +569,20 @@
         remember({ kind: "book", title: "Бронь · " + (r ? r.name : "номер"), sum: m ? +m[1].replace(/\D/g, "") : 0, text: text });
       }
       return;
+    }
+    var th = e.target.closest("[data-theme-set]");
+    if (th) { theme = th.getAttribute("data-theme-set"); store("samvan-theme", theme); applyTheme(); render(); return; }
+    var fv = e.target.closest("[data-fav]");
+    if (fv) {
+      e.preventDefault();
+      toggleFav(fv.getAttribute("data-fav"));
+      fv.classList.toggle("on", isFav(fv.getAttribute("data-fav")));
+      if (location.hash === "#shop/fav" || (location.hash.indexOf("#shop") === 0 && Object.keys(fav).length < 2)) render();
+      return;
+    }
+    if (e.target.closest("[data-bundle]")) {
+      BUNDLE.forEach(function (x) { if (item(x)) cart[x] = (cart[x] || 0) + 1; });
+      saveCart(); location.hash = "#cart"; return;
     }
     var rp = e.target.closest("[data-repeat]");
     if (rp) {
