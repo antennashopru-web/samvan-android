@@ -22,15 +22,23 @@ import java.util.concurrent.Executors
  * Автообновление без магазина приложений: раз в 6 часов смотрим последний релиз на GitHub,
  * и если там APK с бо́льшим versionCode — предлагаем скачать и установить.
  * Файл релиза называется samvan-КОД.apk, его выкладывает workflow сборки.
+ *
+ * Тестовая сборка (debug, подписана общим тестовым ключом) обновляется из пре-релиза «test»
+ * (файл samvan-test-КОД.apk) и проверяет чаще — раз в 30 минут. Если вышла постоянная версия
+ * (подписана другим ключом), поверх тестовой она не встанет: показываем, как перейти на неё.
  */
 object Updater {
     const val REPO = "antennashopru-web/samvan-android"
     private const val LATEST = "https://api.github.com/repos/$REPO/releases/latest"
+    private const val TEST_TAG = "https://api.github.com/repos/$REPO/releases/tags/test"
+    /** Тестовая сборка: ставится поверх только такой же тестовой. */
+    val TEST = BuildConfig.DEBUG
     /** Копия APK в ветке update (её кладёт workflow сборки) — на случай, если сервер релизов GitHub сбоит. */
     private const val MIRROR = "https://raw.githubusercontent.com/$REPO/update/"
     private const val OCTET = "application/octet-stream"
-    private const val EVERY = 6 * 3600_000L
+    private val EVERY = if (TEST) 30 * 60_000L else 6 * 3600_000L
     private val ASSET = Regex("samvan-(\\d+)\\.apk")
+    private val TEST_ASSET = Regex("samvan-test-(\\d+)\\.apk")
     /** Три круга по всем адресам, с паузой между кругами: сбои GitHub обычно проходят за секунды. */
     private val PAUSE = longArrayOf(0, 3000, 8000)
     private val bg = Executors.newSingleThreadExecutor()
@@ -78,14 +86,18 @@ object Updater {
             var notes = ""
             var code = 0L
             var size = 0L
+            var stable: String? = null
             try {
-                val r = JSONObject(latest())
+                // Тестовая сборка: сначала смотрим, не вышла ли постоянная версия (на неё нужно перейти один раз).
+                if (TEST) stable = stableTag()
+                val r = JSONObject(fetch(if (TEST) TEST_TAG else LATEST))
                 tag = r.optString("tag_name", "")
+                if (TEST) tag = r.optString("name", tag).removePrefix("SAMVAN ").substringBefore(" ")
                 notes = cleanNotes(r.optString("body", ""))
                 val assets = r.optJSONArray("assets")
                 for (i in 0 until (assets?.length() ?: 0)) {
                     val x = assets!!.getJSONObject(i)
-                    val m = ASSET.matchEntire(x.optString("name")) ?: continue
+                    val m = (if (TEST) TEST_ASSET else ASSET).matchEntire(x.optString("name")) ?: continue
                     val c = m.groupValues[1].toLong()
                     if (c > code) {
                         code = c
@@ -111,6 +123,7 @@ object Updater {
                 report = false
                 if (a.isFinishing) return@post
                 when {
+                    stable != null -> migrate(a, stable!!)
                     err != null -> if (tell) toast(a, err!!)
                     url == null || code <= have -> if (tell) toast(a, "Установлена последняя версия")
                     else -> offer(a, src, size, tag, notes)
@@ -119,12 +132,22 @@ object Updater {
         }
     }
 
-    /** Сведения о последнем релизе; при сбое сервера (5xx) или связи — ещё две попытки. */
-    private fun latest(): String {
+    /** Постоянная версия, если она уже вышла (релиз latest с файлом samvan-КОД.apk), иначе null. */
+    private fun stableTag(): String? = try {
+        val r = JSONObject(fetch(LATEST))
+        val assets = r.optJSONArray("assets")
+        val has = (0 until (assets?.length() ?: 0)).any { ASSET.matches(assets!!.getJSONObject(it).optString("name")) }
+        if (has) r.optString("tag_name", "").removePrefix("v") else null
+    } catch (e: Exception) {
+        null
+    }
+
+    /** Сведения о релизе; при сбое сервера (5xx) или связи — ещё две попытки. */
+    private fun fetch(api: String): String {
         var i = 0
         while (true) {
             try {
-                return Net.getText(LATEST)
+                return Net.getText(api)
             } catch (e: Net.HttpError) {
                 if (e.code < 500 || i >= 2) throw e
             } catch (e: IOException) {
@@ -136,8 +159,14 @@ object Updater {
     }
 
     private fun sources(browser: String?, api: String?, code: Long): List<Source> {
-        val name = "samvan-$code.apk"
         val l = ArrayList<Source>()
+        if (TEST) {
+            if (!api.isNullOrEmpty()) l.add(Source(api, OCTET))
+            if (!browser.isNullOrEmpty()) l.add(Source(browser, null))
+            l.add(Source("https://github.com/$REPO/releases/download/test/samvan-test.apk", null))
+            return l
+        }
+        val name = "samvan-$code.apk"
         // Через API: GitHub сразу отдаёт ссылку на хранилище файлов. Обычная ссылка релиза
         // (github.com/…/releases/download/…) временами отвечает 504, поэтому она не первая.
         if (!api.isNullOrEmpty()) l.add(Source(api, OCTET))
@@ -177,6 +206,39 @@ object Updater {
             .setTitle("Обновление")
             .setMessage(msg)
             .setPositiveButton("Обновить") { _, _ -> download(a, src, size) }
+            .setNegativeButton("Позже", null)
+            .show()
+    }
+
+    /**
+     * Тестовая версия подписана временным ключом, постоянная — настоящим. Android не ставит одну
+     * поверх другой, поэтому один раз: скачать постоянную, удалить тестовую, установить скачанную.
+     */
+    private fun migrate(a: Activity, version: String) {
+        offered = true
+        val msg = "Вышла постоянная версия SAMVAN $version.\n\n" +
+            "Поверх тестовой она не установится: у них разные подписи. Один раз сделайте так:\n" +
+            "1. «Скачать» — файл сохранится в «Загрузки».\n" +
+            "2. «Удалить тестовую» — в настройках нажмите «Удалить».\n" +
+            "3. Откройте скачанный samvan.apk и установите.\n\n" +
+            "Профиль и история на телефоне сотрутся. Дальше обновления будут приходить сами."
+        AlertDialog.Builder(a)
+            .setTitle("Постоянная версия")
+            .setMessage(msg)
+            .setPositiveButton("Скачать") { _, _ ->
+                try {
+                    a.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse("https://github.com/$REPO/releases/latest/download/samvan.apk")))
+                } catch (e: Exception) {
+                    toast(a, "Не нашёл браузер на телефоне")
+                }
+            }
+            .setNeutralButton("Удалить тестовую") { _, _ ->
+                try {
+                    a.startActivity(Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.parse("package:" + a.packageName)))
+                } catch (e: Exception) {
+                    toast(a, "Удалите SAMVAN в настройках телефона")
+                }
+            }
             .setNegativeButton("Позже", null)
             .show()
     }

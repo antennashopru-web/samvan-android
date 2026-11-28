@@ -753,6 +753,8 @@
     setRoom(m[1]);
     if (location.hash === "#service") render(); else location.hash = "#service";
   };
+  function canUpdate() { return !!(window.SamvanApp && window.SamvanApp.checkUpdate); }
+  function appVersion() { try { return window.SamvanApp.version() || ""; } catch (e) { return ""; } }
   function canScan() { return !!(window.SamvanApp && window.SamvanApp.scan); }
   function qrBanner() {
     return '<div class="card pad qr-card"><span class="qr-ico"><svg viewBox="0 0 24 24"><path d="M4 4h6v6H4zM14 4h6v6h-6zM4 14h6v6H4z"/><path d="M14 14h2v2h-2zM18 14h2v2h-2zM14 18h2v2h-2zM18 18h2v2h-2z"/></svg></span>' +
@@ -1066,6 +1068,7 @@
       langSwitch() + "</div>" +
       (profile.remind && profile.remind > Date.now() ? '<div class="card pad info-tile"><span class="info-ico">' + ic("@alarm") + '</span><span><b>' + t("Напоминание о заезде") + '</b><span class="muted small">' + when(profile.remind) + "</span></span></div>" : "") +
       '<button class="card pad info-tile share-tile" data-share="app"><span class="info-ico">↗</span><span><b>' + t("Поделиться приложением") + '</b><span class="muted small">' + t("Отправьте ссылку друзьям одной кнопкой") + "</span></span></button>" +
+      (canUpdate() ? '<button class="card pad info-tile share-tile" data-update><span class="info-ico">⟳</span><span><b>' + t("Проверить обновления") + '</b><span class="muted small">' + t("Версия") + " " + esc(appVersion()) + " · " + t("новые версии приходят сами") + "</span></span></button>" : "") +
       '<p class="h2">' + t("История") + "</p>" +
       (history.length ? history.map(function (h, i) {
         return '<details class="card pad hist"><summary><span class="hist-ico">' + ic({ book: "@rooms", order: "@shop" }[h.kind] || "@service") + "</span>" +
@@ -1231,6 +1234,7 @@
       }
       return;
     }
+    if (e.target.closest("[data-update]")) { try { window.SamvanApp.checkUpdate(); } catch (er) {} return; }
     if (e.target.closest("[data-scan]")) { try { window.SamvanApp.scan(); } catch (er) {} return; }
     var sv = e.target.closest("[data-svc]");
     if (sv) {
