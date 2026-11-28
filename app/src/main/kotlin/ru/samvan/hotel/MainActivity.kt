@@ -3,7 +3,10 @@ package ru.samvan.hotel
 import androidx.core.view.WindowCompat
 import androidx.core.view.WindowInsetsCompat
 import androidx.core.view.WindowInsetsControllerCompat
+import android.Manifest
 import android.annotation.SuppressLint
+import android.content.pm.PackageManager
+import android.os.Build
 import android.app.Activity
 import android.content.ActivityNotFoundException
 import android.content.Intent
@@ -235,6 +238,34 @@ class MainActivity : Activity() {
 
         @JavascriptInterface
         fun version(): String = if (isSite(pageUrl)) BuildConfig.VERSION_NAME else ""
+
+        /** «Поделиться»: системное меню отправки текста (в WebView нет navigator.share). */
+        @JavascriptInterface
+        fun share(text: String) {
+            if (!isSite(pageUrl) && !isLocal(pageUrl)) return
+            runOnUiThread {
+                val send = Intent(Intent.ACTION_SEND).setType("text/plain").putExtra(Intent.EXTRA_TEXT, text.take(2000))
+                try {
+                    startActivity(Intent.createChooser(send, null))
+                } catch (e: ActivityNotFoundException) {
+                }
+            }
+        }
+
+        /** Напоминание о заезде: at — время в миллисекундах (строкой), title и text — текст уведомления. */
+        @JavascriptInterface
+        fun remind(at: String, title: String, text: String): Boolean {
+            if (!isSite(pageUrl) && !isLocal(pageUrl)) return false
+            val time = at.toLongOrNull() ?: return false
+            if (time <= System.currentTimeMillis()) return false
+            Reminder.schedule(this@MainActivity, time, title, text)
+            if (Build.VERSION.SDK_INT >= 33 &&
+                checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED
+            ) {
+                runOnUiThread { requestPermissions(arrayOf(Manifest.permission.POST_NOTIFICATIONS), ASK_NOTIFY) }
+            }
+            return true
+        }
     }
 
     private inner class Chrome : WebChromeClient() {
@@ -335,6 +366,7 @@ class MainActivity : Activity() {
         const val DARK = 0xFF111111.toInt()
         const val BACKGROUND = 0xFFECECE8.toInt()
         const val PICK_FILE = 7
+        const val ASK_NOTIFY = 8
 
         /** Домен целиком или его поддомен: «evilyookassa.ru» сюда не попадёт. */
         private fun inDomain(host: String, domain: String) = host == domain || host.endsWith(".$domain")
@@ -344,6 +376,9 @@ class MainActivity : Activity() {
             if (uri.scheme != "https") return false
             return inDomain(host, "samvan.online") || inDomain(host, "yookassa.ru") || inDomain(host, "yoomoney.ru")
         }
+
+        /** Встроенная версия приложения (assets/www). */
+        fun isLocal(url: String?): Boolean = url?.startsWith(ASSETS + "assets/www/") == true
 
         fun isSite(url: String?): Boolean {
             val u = url?.let(Uri::parse) ?: return false
