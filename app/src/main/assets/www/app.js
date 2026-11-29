@@ -49,6 +49,9 @@
     clearTimeout(toast.timer);
     toast.timer = setTimeout(function () { t.hidden = true; }, 2200);
   }
+  // «до 2 гостей»: после «до» всегда родительный падеж (1 — «гостя»).
+  function upTo(n) { return "до " + n + " " + (n % 10 === 1 && n % 100 !== 11 ? "гостя" : "гостей"); }
+  function cap(x) { return x.charAt(0).toUpperCase() + x.slice(1); }
   function guests(n) {
     var m10 = n % 10, m100 = n % 100;
     if (m10 === 1 && m100 !== 11) return n + " гость";
@@ -256,7 +259,7 @@
     return (
       '<a class="card room" href="#room/' + r.slug + '"><div class="ph"><img src="' + r.photo + '" alt="" loading="lazy"></div>' +
       '<div class="body"><p class="h2" style="margin:0;font-size:20px">' + esc(r.name) + "</p>" +
-      '<p class="muted small">До ' + guests(r.capacity) + "</p>" +
+      '<p class="muted small">' + cap(upTo(r.capacity)) + "</p>" +
       '<p class="price">' + rub(r.price) + " <small>за ночь</small></p></div></a>"
     );
   }
@@ -380,7 +383,7 @@
       '<div class="page"><a class="back" href="#rooms">← Все номера</a>' +
       gallery(r) +
       '<div class="card pad" style="display:grid;gap:12px"><div class="title-row"><h1 class="title" style="font-size:28px">' + esc(r.name) + "</h1>" + shareBtn("room/" + r.slug) + "</div>" +
-      '<p class="price">' + rub(r.price) + " <small>за ночь · до " + guests(r.capacity) + "</small></p>" +
+      '<p class="price">' + rub(r.price) + " <small>за ночь · " + upTo(r.capacity) + "</small></p>" +
       "<p>" + esc(r.description) + "</p>" +
       '<div class="chips">' + r.amenities.map(function (a) { return '<span class="chip">' + esc(a) + "</span>"; }).join("") + "</div>" +
       '<div class="btn-row"><a class="btn" href="#book/' + r.slug + '">Забронировать</a>' +
@@ -686,7 +689,7 @@
   function shareText(what) {
     var tr = window.SAMVAN_TR || t, p = what.split("/");
     var r = p[0] === "room" && room(p[1]);
-    var head = r ? tr("Номер") + " «" + tr(r.name) + "» " + tr("в гостинице SAMVAN, Переславль-Залесский") + ": " + rub(r.price) + " " + tr("за ночь") + ", " + tr("до " + guests(r.capacity)) + "."
+    var head = r ? tr("Номер") + " «" + tr(r.name) + "» " + tr("в гостинице SAMVAN, Переславль-Залесский") + ": " + rub(r.price) + " " + tr("за ночь") + ", " + tr(upTo(r.capacity)) + "."
       : tr("Гостиница SAMVAN в Переславле-Залесском: номера, 3D-тур и заказ в номер в одном приложении.");
     return head + "\n" + tr("Приложение для Android") + ": " + APP_LINK + "\n" + tr("Ресепшен") + ": " + HOTEL.phone;
   }
@@ -859,7 +862,7 @@
       '<div class="card pad" style="display:grid;gap:12px">' +
       '<div class="field">' + t("Сумма") + '<div class="seg" id="giftSeg">' + [3000, 5000, 10000].map(function (a) {
         return '<button data-amount="' + a + '"' + (gift.amount === a ? ' class="on"' : "") + ">" + rub(a) + "</button>"; }).join("") + "</div>" +
-      '<input id="giftOther" type="number" min="500" step="500" inputmode="numeric" placeholder="' + t("или своя сумма, ₽") + '"></div>' +
+      '<input id="giftOther" type="number" min="500" step="500" inputmode="numeric" placeholder="' + t("или своя сумма, ₽") + '"><p class="muted small" id="giftHint" style="color:var(--accent)" hidden>' + t("Минимальная сумма сертификата — 500 ₽") + "</p></div>" +
       '<div class="grid2"><label class="field">' + t("Кому") + '<input id="giftTo" maxlength="28"></label>' +
       '<label class="field">' + t("От кого") + '<input id="giftFrom" maxlength="28" value="' + esc(profile.name || "") + '"></label></div>' +
       '<label class="field">' + t("Пожелание") + '<input id="giftMsg" maxlength="60" placeholder="' + t("С днём рождения!") + '"></label>' +
@@ -868,6 +871,8 @@
       '<div id="send">' + reqSend() + "</div></div>";
   }
   function giftAmount() { var o = Math.round(+val("giftOther")); return o >= 500 ? o : gift.amount; }
+  // Своя сумма меньше 500 ₽: не подменяем её молча, а просим исправить.
+  function giftTooSmall() { var v = val("giftOther"); return v !== "" && Math.round(+v) < 500; }
   function drawGift() {
     var img = document.getElementById("giftImg");
     if (!img) return;
@@ -886,7 +891,7 @@
     [[118, 0], [131, 6]].forEach(function (w) { g.beginPath(); for (var x = 0; x <= 52; x += 2) { var px = 86 + x + w[1], py = w[0] + Math.sin(x / 6.5) * 3; if (x) g.lineTo(px, py); else g.moveTo(px, py); } g.stroke(); });
     g.fillStyle = "#f6f6f3"; g.font = "700 40px " + F; g.fillText("SAMVAN", 176, 122);
     g.fillStyle = "#FF8A5B"; g.font = "600 32px " + F; g.fillText(TR("ПОДАРОЧНЫЙ СЕРТИФИКАТ"), 70, 250);
-    g.fillStyle = "#ffffff"; g.font = "700 140px " + F; g.fillText(rub(giftAmount()), 64, 400);
+    g.fillStyle = "#ffffff"; g.font = "700 140px " + F; g.fillText(giftTooSmall() ? "— ₽" : rub(giftAmount()), 64, 400);
     g.font = "500 46px " + F; g.fillStyle = "rgba(255,255,255,.88)";
     var y = 490;
     if (val("giftTo")) { g.fillText(TR("Для") + ": " + val("giftTo"), 70, y); y += 62; }
@@ -899,6 +904,9 @@
     img.src = c.toDataURL("image/png");
   }
   function giftText() {
+    var hint = document.getElementById("giftHint");
+    if (hint) hint.hidden = !giftTooSmall();
+    if (giftTooSmall()) return "";
     var s = "Заявка на подарочный сертификат (приложение SAMVAN)\nСумма: " + rub(giftAmount());
     if (val("giftTo")) s += "\nКому: " + val("giftTo");
     if (val("giftFrom")) s += "\nОт кого: " + val("giftFrom");
@@ -1053,8 +1061,18 @@
     var loc = { en: "en-GB", hy: "hy-AM" }[window.SAMVAN_LANG] || "ru-RU";
     return d.toLocaleDateString(loc, { day: "numeric", month: "long" }) + ", " + d.toLocaleTimeString(loc, { hour: "2-digit", minute: "2-digit" });
   }
+  function initialsOf() { return (profile.name || (window.SAMVAN_TR || t)("Гость")).trim().split(/\s+/).map(function (w) { return w[0]; }).join("").slice(0, 2).toUpperCase(); }
+  // Шапка профиля меняется сразу, пока гость печатает имя и телефон.
+  function updateProfileHead() {
+    var h = document.querySelector(".profile-head");
+    if (!h) return;
+    var tr = window.SAMVAN_TR || t;
+    h.querySelector(".avatar").textContent = initialsOf();
+    h.querySelector(".h2").textContent = profile.name || tr("Гость SAMVAN");
+    h.querySelector(".muted").textContent = profile.phone || tr("Заполните данные, и мы подставим их в заявки");
+  }
   function profilePage() {
-    var initials = (profile.name || (window.SAMVAN_TR || t)("Гость")).trim().split(/\s+/).map(function (w) { return w[0]; }).join("").slice(0, 2).toUpperCase();
+    var initials = initialsOf();
     return (
       '<div class="page"><p class="eyebrow">Профиль</p><h1 class="title">Мой <em>аккаунт</em></h1>' +
       '<div class="card pad dark profile-head"><span class="avatar">' + esc(initials) + '</span><div><p class="h2" style="margin:0;font-size:20px">' +
@@ -1331,19 +1349,27 @@
   document.addEventListener("input", function (e) {
     if (e.target.id === "shopQ") { shopQ = e.target.value; var g = document.getElementById("shopGrid"); if (g) g.innerHTML = shopGrid(); return; }
     if (e.target.id === "whenTime") { deliver.time = e.target.value; refreshOrder(); return; }
+    // Поля профиля (имя, телефон, номер комнаты) запоминаем на любой странице, в том числе в заявках.
+    if (e.target.hasAttribute && e.target.hasAttribute("data-p")) {
+      profile[e.target.getAttribute("data-p")] = e.target.value.trim();
+      store("samvan-profile", profile);
+      if (location.hash === "#profile") updateProfileHead();
+    }
     if (REQ[curPage()]) {
       if (e.target.id === "giftOther" && e.target.value) [].forEach.call(document.querySelectorAll("[data-amount]"), function (b) { b.classList.remove("on"); });
       if (e.target.id === "alarmAt") svc.alarm = e.target.value;
       refreshReq(); return;
     }
-    if (e.target.hasAttribute && e.target.hasAttribute("data-p")) {
-      profile[e.target.getAttribute("data-p")] = e.target.value.trim();
-      store("samvan-profile", profile);
-      refreshReq();
-      return;
+    if (e.target.hasAttribute && e.target.hasAttribute("data-p")) return;
+    if (location.hash.indexOf("#book") === 0) {
+      if (e.target.id === "name") { profile.name = e.target.value.trim(); store("samvan-profile", profile); }
+      fixBook(e.target); drawCal(); refreshBook();
     }
-    if (location.hash.indexOf("#book") === 0) { fixBook(e.target); drawCal(); refreshBook(); }
-    else if (location.hash === "#cart") refreshOrder();
+    else if (location.hash === "#cart") {
+      // «Номер комнаты или имя гостя»: цифры запоминаем как номер комнаты.
+      if (e.target.id === "who" && /^\d{1,4}$/.test(e.target.value.trim())) { profile.room = e.target.value.trim(); store("samvan-profile", profile); }
+      refreshOrder();
+    }
   });
   window.addEventListener("hashchange", render);
 
