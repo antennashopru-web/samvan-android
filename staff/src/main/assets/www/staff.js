@@ -181,9 +181,10 @@
     },
     boot: function () {
       var self = this;
-      Store.load().then(function () { self.known = self.ids(); self.render(); self.loop(); }).catch(function (e) { self.toast(e.message); self.render(); });
+      if (Store.server()) Store.db = null; // не показываем старые демо-данные под видом серверных
+      Store.load().then(function () { self.known = self.ids(); self.render(); self.loop(); }).catch(function (e) { if (Store.db) { self.toast(e.message); self.render(); } else self.offline(e.message); });
     },
-    ids: function () { var m = {}; (Store.db.orders || []).forEach(function (o) { m[o.id + o.status] = 1; }); return m; },
+    ids: function () { var m = {}; ((Store.db || {}).orders || []).forEach(function (o) { m[o.id + o.status] = 1; }); return m; },
 
     // Раз в 5 секунд: новые заявки с сервера (или из демо) и перерисовка таймеров.
     loop: function () {
@@ -206,6 +207,7 @@
     },
     /** Сигнал о новых заявках, которые касаются этой роли. */
     fresh: function () {
+      if (!Store.db) return;
       var self = this, old = this.known || {}, alert = [];
       (Store.db.orders || []).forEach(function (o) { if (!old[o.id + o.status] && self.def.alertOn && self.def.alertOn(o)) alert.push(o); });
       this.known = this.ids();
@@ -216,8 +218,17 @@
     },
     resume: function () { if (this.me) this.tick(); },
 
+    /** Сервер не ответил, а данных ещё нет: вместо белого экрана — объяснение и выход. */
+    offline: function (why) {
+      clearInterval(this._t); clearInterval(this._d);
+      document.getElementById('app').innerHTML = '<div class="wrap">' + '<div class="top">' + logo(COLORS[ROLE][0], COLORS[ROLE][1]) + '<div class="brand"><b>SAMVAN</b><span>' + NAMES[ROLE] + '</span></div></div>' +
+        '<div class="tile"><h2>Сервер гостиницы не отвечает</h2><div class="note">Адрес: ' + esc(Store.server()) + (why ? '<br>' + esc(why) : '') + '</div>' +
+        '<div class="row" style="margin-top:14px;flex-wrap:wrap;gap:8px"><button class="btn acc grow" data-act="retry">Повторить</button>' +
+        '<button class="btn" data-act="demo">Вернуться в демо-режим</button><button class="btn" data-act="settings">Настройки</button></div></div></div>';
+    },
     render: function () {
       if (!this.me) return;
+      if (!Store.db) return this.offline();
       var d = this.def, tabs = d.tabs;
       var head = '<div class="top">' + logo(COLORS[ROLE][0], COLORS[ROLE][1]) + '<div class="brand"><b>SAMVAN</b><span>' + NAMES[ROLE] + '</span></div><div class="sp"></div>' +
         (d.headRight ? d.headRight() : '') + '<button class="btn round" data-act="settings" aria-label="Настройки">' + ic('gear') + '</button></div>';
@@ -248,6 +259,8 @@
       if (a === 'sound') { put('sound', !get('sound', true)); return this.settings(); }
       if (a === 'logout') return this.logout();
       if (a === 'server') { var v = (document.getElementById('srv').value || '').trim(); if (v && !/^https:\/\//.test(v)) return this.toast('Адрес должен начинаться с https://'); put('server', v); this.close(); return this.boot(); }
+      if (a === 'retry') return this.boot();
+      if (a === 'demo') { put('server', ''); return this.boot(); }
       if (a === 'reset') { put('demo', null); this.close(); return this.boot(); }
       if (this.def.act) this.def.act(a, el, e);
     },
