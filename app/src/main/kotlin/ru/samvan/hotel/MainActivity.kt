@@ -156,8 +156,23 @@ class MainActivity : Activity() {
 
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
-        val link = intent.data
-        if (link != null && isInternal(link)) web.loadUrl(link.toString())
+        val link = intent.data ?: return
+        // QR-табличка в номере, отсканированная камерой телефона, пока приложение открыто:
+        // номер комнаты подставляем во встроенной версии, сайт для этого не нужен.
+        val room = roomOf(link)
+        when {
+            room != null && isLocal(web.url) -> web.evaluateJavascript("window.SAMVAN_QR && window.SAMVAN_QR(" + JSONObject.quote(link.toString()) + ")", null)
+            room != null -> web.loadUrl(LOCAL + "#qr/" + room)
+            isInternal(link) -> web.loadUrl(link.toString())
+        }
+    }
+
+    // Гость не разрешил уведомления: честно говорим, что напоминание о заезде не придёт.
+    override fun onRequestPermissionsResult(requestCode: Int, permissions: Array<out String>, results: IntArray) {
+        super.onRequestPermissionsResult(requestCode, permissions, results)
+        if (requestCode == ASK_NOTIFY && results.isNotEmpty() && results[0] != PackageManager.PERMISSION_GRANTED) {
+            Toast.makeText(this, "Без разрешения на уведомления напоминание о заезде не придёт. Его можно включить в настройках телефона.", Toast.LENGTH_LONG).show()
+        }
     }
 
     override fun onSaveInstanceState(out: Bundle) {
